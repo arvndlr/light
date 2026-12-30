@@ -1,15 +1,36 @@
 // Daily habits: tick each day, keep streaks, and never miss twice.
+// With ideas from "Atomic Habits": each habit can name who it makes you (identity), what it follows (habit stacking)
+// and a two-minute version for hard days. Every tick is a vote for that identity.
 // Pure functions of the stored state (S.habits + S.habitLog), so they are unit-testable.
 // A habit only counts on the weekdays it is planned for (e.g. weekdays only), so a rest day never breaks a streak.
 import { S } from './store.js';
 import { today, addDays, parseKey, uid } from './util.js';
-import { STARTER_HABITS, ALL_DAYS, WEEKDAYS } from './habits-seed.js';
+import { STARTER_HABITS, ALL_DAYS, WEEKDAYS, ATOMIC } from './habits-seed.js';
 
 export { ALL_DAYS, WEEKDAYS };
 /** Emoji choices for a habit (each has a matching line icon where one exists). */
 export const HABIT_ICONS = ['🏃', '☁️', '📝', '📖', '💧', '💪', '🧘', '🙏', '🎯', '💰', '😴', '🥗', '🪥', '📵', '🎧', '✍️'];
 
-export { STARTER_HABITS };
+export { STARTER_HABITS, ATOMIC };
+
+/** The four laws of behavior change, for the habit editor and the tip of the day. */
+export const FOUR_LAWS = [
+  { id: 'obvious', t: 'Make it obvious', s: 'Tie it to something you already do: “After I…, I will…”. Give it a time and a place.' },
+  { id: 'attractive', t: 'Make it attractive', s: 'Say who it makes you. “I am a reader” pulls harder than “I should read”.' },
+  { id: 'easy', t: 'Make it easy', s: 'Shrink it to two minutes on hard days. Showing up matters more than how much.' },
+  { id: 'satisfying', t: 'Make it satisfying', s: 'Tick it right away. Watching the streak grow is the reward.' },
+];
+export const ATOMIC_TIPS = [
+  '1% better every day adds up to about 37 times better in a year. Small wins compound.',
+  'You don’t rise to the level of your goals. You fall to the level of your systems.',
+  'Every time you do a habit, you cast a vote for the person you want to become.',
+  'Missing once is an accident. Missing twice is the start of a new habit. Never miss twice.',
+  'Make a bad habit invisible: keep the phone out of the bedroom, the snacks out of reach.',
+  'A habit must be established before it can be improved. Master showing up first.',
+  'Stack it: “After I pour my coffee, I will read one page.” The old habit becomes the reminder.',
+  'Environment beats willpower. Put the book on your pillow and the shoes by the door.',
+];
+export const atomicTip = (k = today()) => ATOMIC_TIPS[Math.floor(parseKey(k).getTime() / 864e5) % ATOMIC_TIPS.length];
 
 const dow = (k) => parseKey(k).getDay();
 const logOf = () => (S.habitLog && typeof S.habitLog === 'object' ? S.habitLog : (S.habitLog = {}));
@@ -24,12 +45,14 @@ export function isDue(h, k) {
   return days.includes(dow(k));
 }
 export const isDone = (h, k) => !!logOf()[k]?.[h.id];
+/** Was it the two-minute version that day? (It still counts as done.) */
+export const isMini = (h, k) => logOf()[k]?.[h.id] === 'm';
 
-/** Tick or untick a habit for a day (today by default). Returns the new state. */
-export function toggleHabit(id, k = today(), on) {
+/** Tick or untick a habit for a day (today by default). mini = the two-minute version. Returns the new state. */
+export function toggleHabit(id, k = today(), on, mini = false) {
   const log = logOf();
   const next = on ?? !log[k]?.[id];
-  if (next) (log[k] ||= {})[id] = 1;
+  if (next) (log[k] ||= {})[id] = mini ? 'm' : 1;
   else if (log[k]) { delete log[k][id]; if (!Object.keys(log[k]).length) delete log[k]; }
   return next;
 }
@@ -141,9 +164,23 @@ export function perfectDays(end = today()) {
   return n;
 }
 
+// ---------- Atomic Habits ----------
+/** Votes cast for the habit's identity: days it was done in the last n days (rest-day ticks count too). */
+export function votes(h, n = 30, end = today()) {
+  let v = 0;
+  for (let i = 0; i < n; i++) if (isDone(h, addDays(end, -i))) v++;
+  return v;
+}
+/** "1% better" each time you did it in the last year: 1.01 ^ times, rounded to one decimal. */
+export const compound = (h, end = today()) => Math.round(1.01 ** votes(h, 365, end) * 10) / 10;
+/** "After I pour my coffee → Read one page": the habit stack, or '' if no cue was set. */
+export const stackLine = (h) => (h?.cue ? `${h.cue} → ${h.name}` : '');
+
+const clean = (x, n) => String(x || '').trim().replace(/\s+/g, ' ').slice(0, n);
+
 /** Add a habit; returns it. */
-export function addHabit({ name, ic = '🎯', days = ALL_DAYS, time = '', note = '' }, k = today()) {
-  const h = { id: uid(), name: String(name).trim().slice(0, 50), ic, days: [...new Set(days)].sort(), time, note: String(note || '').trim().slice(0, 80), from: k };
+export function addHabit({ name, ic = '🎯', days = ALL_DAYS, time = '', note = '', identity = '', cue = '', mini = '' }, k = today()) {
+  const h = { id: uid(), name: String(name).trim().slice(0, 50), ic, days: [...new Set(days)].sort(), time, note: String(note || '').trim().slice(0, 80), identity: clean(identity, 60), cue: clean(cue, 60), mini: clean(mini, 60), from: k };
   S.habits.push(h);
   return h;
 }
@@ -154,6 +191,7 @@ export function updateHabit(id, patch) {
   if (Array.isArray(patch.days) && patch.days.length) h.days = [...new Set(patch.days)].sort();
   if (patch.time != null) h.time = patch.time;
   if (patch.note != null) h.note = String(patch.note).trim().slice(0, 80);
+  for (const f of ['identity', 'cue', 'mini']) if (patch[f] != null) h[f] = clean(patch[f], 60);
   return h;
 }
 /** Remove a habit. Its ticks stay in the log (harmless), so an undo brings the history back. */

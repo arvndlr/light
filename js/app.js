@@ -3,7 +3,7 @@
 import C from './content.js';
 import { S, save, day, snapshotDaily, backupInfo, replaceState, resetState, DEFAULTS } from './store.js';
 import {
-  minutesOf, $, $$, esc, pad, parseKey, addDays, today, clamp, avg, sum, uid, hour, lastN, fmtDate, round1, daily, weekStart,
+  minutesOf, hhmm, $, $$, esc, pad, parseKey, addDays, today, clamp, avg, sum, uid, hour, lastN, fmtDate, round1, daily, weekStart,
 } from './util.js';
 import {
   DOMAINS, HABITS, CATS_OUT, CATS_IN, CATS_SAVE, BAD_CATS, catInfo, balances, loanStatus, setCashNow, moneyLeaks, MONEY_TRAPS, balanceHistory, curShort, cur, goals, sleepHours, hygRatio, txOn, spentOn,
@@ -25,10 +25,16 @@ import { setLocale, getLocale } from './util.js';
 import {
   habit, activeHabits, isDue, isDone, toggleHabit, currentStreak, bestStreak, missState, lastDueBefore, recentDays, completionRate,
   todayHabits, habitWeek, perfectDays, addHabit, updateHabit, removeHabit, moveHabit, daysLabel, HABIT_ICONS, ALL_DAYS, WEEKDAYS, STARTER_HABITS,
+  isMini, votes, compound, FOUR_LAWS, atomicTip,
 } from './habits.js';
+import {
+  READY_STEPS, SHUTDOWN_STEPS, DURATIONS, DEFAULT_DURATION, ruleOfDay, deepGoal, shutdownTime, isShutdownDay, focusStats, recentSessions,
+  deepBlocksOn, nextDeepBlock, planDeepBlock, toggleShutStep, shutStepsDone, shutdownDone, completeShutdown, reopenShutdown, setTomorrowPlan,
+  tomorrowPlan, planForToday, shutdownStreak, toggleBored, boredOn, boredStreak, deepDay,
+} from './deep.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.13.0';
+const APP_VERSION = '3.14.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -138,8 +144,8 @@ function persist() {
 }
 
 // ---------- Rendering ----------
-const UI = { tab: 'today', range: 30, domain: 'overall', grow: 'fitness', hyg: null, fitGroup: 'All', mType: 'out', mCat: 'food', mLoanAct: 'pay', mLoan: null, mMonth: null, mRange: 30, tDay: null, tRange: 7, tbCat: 'learn', scView: 'today', scAll: false, me: 'who', quiz: null, valSel: [] };
-const TABS = [['today', 'sun', 'Today'], ['habits', 'checkCircle', 'Habits'], ['money', 'wallet', 'Money'], ['time', 'clock', 'Time'], ['feed', 'sparkles', 'Feed'], ['me', 'user', 'Me'], ['grow', 'sprout', 'Grow']];
+const UI = { foReady: {}, tab: 'today', range: 30, domain: 'overall', grow: 'fitness', hyg: null, fitGroup: 'All', mType: 'out', mCat: 'food', mLoanAct: 'pay', mLoan: null, mMonth: null, mRange: 30, tDay: null, tRange: 7, tbCat: 'learn', scView: 'today', scAll: false, me: 'who', quiz: null, valSel: [] };
+const TABS = [['today', 'sun', 'Today'], ['habits', 'checkCircle', 'Habits'], ['focus', 'timer', 'Focus'], ['money', 'wallet', 'Money'], ['time', 'clock', 'Time'], ['feed', 'sparkles', 'Feed'], ['me', 'user', 'Me'], ['grow', 'sprout', 'Grow']];
 const firstName = () => (S.profile?.name || 'friend').split(' ')[0];
 
 /**
@@ -160,7 +166,7 @@ function render({ full = false } = {}) {
       `<button class="nav-btn ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}><span class="ic">${icon(ic, 22)}</span>${n}</button>`).join('');
     document.body.classList.toggle('feed-mode', UI.tab === 'feed');
     if (UI.tab === 'feed' && !full && $('#feed-stage')) return;
-    view.innerHTML = iconize(({ today: viewToday, habits: viewHabits, money: viewMoney, time: viewTime, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
+    view.innerHTML = iconize(({ today: viewToday, habits: viewHabits, focus: viewFocus, money: viewMoney, time: viewTime, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
     if (UI.tab === 'feed') feedInit();
     animateFigures();
     // Year calendars open on this week (today sits at the right edge), so you don't have to swipe to find it.
@@ -259,6 +265,8 @@ function nextUp() {
   const k = today(), d = S.days[k] || {}, st = S.settings, h = hour();
   if (S.timer) return null;
   if (!d.morning && h < 14) return { ic: '🌅', kick: 'Next up', t: 'Morning check-in', s: '10 minutes to set up a great day', act: 'open-morning', cta: 'Start' };
+  const nowMin = h * 60 + new Date().getMinutes();
+  if (isShutdownDay(k) && !shutdownDone(k) && nowMin >= minutesOf(shutdownTime()) && h < 22) return { ic: '🌇', kick: 'End the workday', t: 'Shutdown ritual', s: 'Close open loops, plan tomorrow, then stop thinking about work', act: 'tab', tab: 'focus', cta: 'Open' };
   if (h >= 18 && !d.evening) return { ic: '🌙', kick: 'Next up', t: 'Evening check-in', s: 'Close the day honestly · up to 200 XP', act: 'open-evening', cta: 'Start' };
   const p = d.morning?.priorities?.find((x) => x.t?.trim() && !x.done);
   if (p && h < 20) return { ic: '🎯', kick: 'Focus on', t: p.t, s: 'Start a focus session and protect it', act: 'focus', cta: 'Focus' };
@@ -280,7 +288,7 @@ function focusCardHTML() {
     return `<button class="card focus-live" data-act="focus"><span class="big" aria-hidden="true">⏱️</span><span class="grow" style="text-align:left"><strong>Focusing: ${esc(S.timer.label || 'Deep work')}</strong><br><span class="small muted"><span data-timer-text>${timerLeftText()}</span> left · tap to open</span></span></button>`;
   }
   const d = S.days[today()] || {};
-  return `<button class="card focus-start" data-act="focus"><span class="big" aria-hidden="true">⏱️</span><span class="grow" style="text-align:left"><strong>Start a focus session</strong><br><span class="small muted">${d.deepWork || 0} of 60 min focused today</span></span><span class="pill gold">Start</span></button>`;
+  return `<button class="card focus-start" data-act="focus"><span class="big" aria-hidden="true">⏱️</span><span class="grow" style="text-align:left"><strong>Start a focus session</strong><br><span class="small muted">${d.deepWork || 0} of ${deepGoal()} min focused today</span></span><span class="pill gold">Start</span></button>`;
 }
 /** Section header: emoji token (turned into a line icon), title, optional right-side action. */
 const secH = (ic, title, right = '', id = '') => `<div class="sec"${id ? ` id="${id}"` : ''}><h2>${ic} ${title}</h2>${right}</div>`;
@@ -863,18 +871,20 @@ function hbWeekRow(h) {
 }
 function hbCard(h, k) {
   const due = isDue(h, k), done = isDone(h, k), cs = currentStreak(h), best = bestStreak(h), rate = completionRate(h, 30), miss = missState(h);
-  const when = hbWhen(h);
+  const when = hbWhen(h), mini = done && isMini(h, k), v30 = votes(h, 30), x = compound(h);
   return `<article class="card hb-card ${done ? 'done' : ''} ${!due ? 'rest' : ''} ${miss ? 'miss-' + miss : ''}">
     <div class="hb-top">
       <button class="hb-main" data-act="habit-tick" data-id="${h.id}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done ? 'done today, tap to undo' : due ? 'tap when done' : 'rest day, tap to log anyway'}">
         <span class="hb-ic" aria-hidden="true">${ico(h.ic, 22)}</span>
-        <span class="grow hb-txt"><strong>${esc(h.name)}</strong><span class="tiny muted">${esc(when || (due ? 'Today' : 'Rest day'))}${!due ? ' · rest day today' : ''}</span></span>
+        <span class="grow hb-txt"><strong>${esc(h.name)}</strong><span class="tiny muted">${esc(when || (due ? 'Today' : 'Rest day'))}${!due ? ' · rest day today' : ''}${mini ? ' · two-minute version' : ''}</span>${h.cue ? `<span class="tiny hb-cue">${icon('refresh', 12)} ${esc(h.cue)}</span>` : ''}</span>
         <span class="hb-check" aria-hidden="true">${done ? icon('check', 22) : ''}</span>
       </button>
       <button class="icon-btn xs hb-edit" data-act="habit-edit" data-id="${h.id}" aria-label="Edit ${esc(h.name)}">${icon('pen', 15)}</button>
     </div>
-    ${miss ? `<div class="hb-warn small">${icon('alert', 15)} ${miss === 'twice' ? 'Missed twice in a row. Start again today, even a small version counts.' : `Missed ${lastDueBefore(h) === addDays(k, -1) ? 'yesterday' : fmtDate(lastDueBefore(h), { weekday: 'long' })}. Do it today so you never miss two in a row.`}</div>` : ''}
-    <div class="hb-meta"><span class="hb-streak ${cs ? 'on' : ''}">${icon('flame', 14)} ${streakWord(cs)}</span><span class="tiny muted">Best ${best}${rate != null ? ` · ${rate}% in 30 days` : ''}</span></div>
+    ${miss ? `<div class="hb-warn small">${icon('alert', 15)} <span class="grow">${miss === 'twice' ? 'Missed twice in a row. Start again today, even a small version counts.' : `Missed ${lastDueBefore(h) === addDays(k, -1) ? 'yesterday' : fmtDate(lastDueBefore(h), { weekday: 'long' })}. Do it today so you never miss two in a row.`}${h.mini && due ? `<button class="btn sm hb-mini-btn" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} Two-minute version: ${esc(h.mini)}</button>` : ''}</span></div>` : ''}
+    ${!miss && !done && due && h.mini ? `<button class="hb-mini small" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} <span class="grow">Short on time? Do the two-minute version: <strong>${esc(h.mini)}</strong></span></button>` : ''}
+    <div class="hb-meta"><span class="hb-streak ${cs ? 'on' : ''}">${icon('flame', 14)} ${streakWord(cs)}</span><span class="tiny muted">Best ${best}${rate != null ? ` · ${rate}% in 30 days` : ''}</span>${x > 1 ? `<span class="tiny muted" title="1% better each time you did it this year">${icon('trending', 12)} ${x}× better</span>` : ''}</div>
+    ${h.identity ? `<div class="tiny hb-id">${icon('user', 12)} <span><strong>${esc(h.identity)}</strong> · ${v30} ${v30 === 1 ? 'vote' : 'votes'} in 30 days</span></div>` : ''}
     ${hbWeekRow(h)}
   </article>`;
 }
@@ -891,7 +901,7 @@ function viewHabits() {
     : `${n - dn} to go today`;
   return `
   <div class="row between page-head"><h1>Habits</h1><button class="btn sm primary" data-act="habit-new">${icon('plus', 15)} Add habit</button></div>
-  <p class="small muted page-sub">Tick each one when it's done. Missing once is normal; just never miss twice.</p>
+  <p class="small muted page-sub">Tick each one when it's done. Every tick is a vote for who you're becoming. Missing once is normal; just never miss twice.</p>
 
   ${list.length ? `<section class="card hb-hero" aria-label="Today's habits">
     ${ring(pct, dn === n && n ? 'var(--good)' : 'var(--accent)', 84, 8, n ? `${dn}/${n}` : '–', `${dn} of ${n} habits done today`)}
@@ -907,7 +917,11 @@ function viewHabits() {
   ${!list.length ? `<div class="card empty-state stack center"><div style="font-size:2.4rem" aria-hidden="true">🌱</div><strong>No habits yet</strong><p class="small muted">Start with one small thing you want to do every day.</p>
     <div class="row wrap" style="justify-content:center"><button class="btn primary" data-act="habit-new">Add a habit</button><button class="btn" data-act="habit-starters">Use my 2027 routine</button></div></div>` : ''}
 
-  ${list.length ? `<div class="card small muted hb-tip">${icon('bulb', 16)} <span>Tap a day in the row to fix one you forgot to tick. Your Sunday weekly review shows how each habit went.</span></div>` : ''}`;
+  ${list.length ? `${secH('🎯', 'Atomic Habits')}
+  <div class="card stack hb-atomic"><div class="quote small">${esc(atomicTip(k))}</div>
+    <div class="hb-laws">${FOUR_LAWS.map((l, i) => `<div class="hb-law"><span class="hb-law-n" aria-hidden="true">${i + 1}</span><span><strong class="small">${l.t}</strong><span class="tiny muted">${l.s}</span></span></div>`).join('')}</div>
+    <div class="tiny muted">Edit a habit to give it an identity, a cue (“After I…”) and a two-minute version.</div></div>
+  <div class="card small muted hb-tip">${icon('bulb', 16)} <span>Tap a day in the row to fix one you forgot to tick. Your Sunday weekly review shows how each habit went.</span></div>` : ''}`;
 }
 
 const HB_QUICK = [['all', 'Every day', ALL_DAYS], ['wk', 'Weekdays', WEEKDAYS], ['we', 'Weekends', [0, 6]]];
@@ -923,6 +937,14 @@ function habitForm(h) {
     <div class="row wrap" style="gap:6px;margin-top:8px">${HB_QUICK.map(([v, n]) => `<button type="button" class="chip sm" data-act="hb-quick" data-v="${v}">${n}</button>`).join('')}</div>
     <div class="grid" style="margin-top:4px"><div><label class="lbl" for="hb-time">Time (optional)</label><input type="time" id="hb-time" value="${esc(h?.time || '')}"></div>
       <div><label class="lbl" for="hb-note">Note (optional)</label><input type="text" id="hb-note" value="${esc(h?.note || '')}" maxlength="80" placeholder="e.g. 20 minutes"></div></div>
+    <details class="hb-make" ${h?.identity || h?.cue || h?.mini || !h ? 'open' : ''}><summary class="lbl">Make it stick (Atomic Habits)</summary>
+      <label class="lbl" for="hb-identity">Who does this make you?</label><input type="text" id="hb-identity" value="${esc(h?.identity || '')}" maxlength="60" placeholder="e.g. I am a reader">
+      <div class="tiny muted">Make it attractive: each tick is a vote for this person.</div>
+      <label class="lbl" for="hb-cue">After I… (habit stacking)</label><input type="text" id="hb-cue" value="${esc(h?.cue || '')}" maxlength="60" placeholder="e.g. After I pour my morning coffee">
+      <div class="tiny muted">Make it obvious: tie it to something you already do every day.</div>
+      <label class="lbl" for="hb-mini">Two-minute version</label><input type="text" id="hb-mini" value="${esc(h?.mini || '')}" maxlength="60" placeholder="e.g. Read one page">
+      <div class="tiny muted">Make it easy: on hard days, do just this. It still counts and keeps the streak.</div>
+    </details>
     ${h ? `<div class="row wrap" style="gap:6px;margin-top:14px"><button type="button" class="btn sm ghost" data-act="hb-move" data-id="${h.id}" data-v="-1" ${i <= 0 ? 'disabled' : ''}>${icon('chevronUp', 14)} Move up</button><button type="button" class="btn sm ghost" data-act="hb-move" data-id="${h.id}" data-v="1" ${i >= S.habits.length - 1 ? 'disabled' : ''}>${icon('chevronUp', 14, 'rot-d')} Move down</button></div>` : ''}
     <div class="row" style="margin-top:16px;gap:10px">${h ? `<button type="button" class="btn ghost danger" data-act="habit-del" data-id="${h.id}">${icon('x', 15)} Remove</button>` : ''}<button class="btn primary grow" type="submit">${h ? 'Save' : 'Add habit'}</button></div></form>`;
 }
@@ -934,6 +956,75 @@ function habitsStripHTML() {
   const dn = t.done.length;
   return `${secH('✅', 'Habits', `<button class="btn sm ghost" data-act="tab" data-tab="habits">${dn}/${t.due.length} done ${icon('arrowRight', 14)}</button>`)}
   <div class="card hb-strip">${t.due.map((h) => { const on = isDone(h, k), m = missState(h); return `<button class="hb-chip ${on ? 'on' : ''} ${m ? 'warn' : ''}" data-act="habit-tick" data-id="${h.id}" aria-pressed="${on}"><span class="hbox" aria-hidden="true">${on ? icon('check', 14) : ''}</span><span class="grow">${esc(h.name)}</span><span class="tiny ${m && !on ? 'hb-warn-t' : 'muted'}">${m && !on ? 'missed last time' : `${icon('flame', 12)}${currentStreak(h)}`}</span></button>`; }).join('')}</div>`;
+}
+
+// ----- Focus: deep work blocks, embrace boredom and the shutdown ritual (ideas from "Deep Work"; logic in deep.js) -----
+function viewFocus() {
+  const k = today(), st = focusStats(k), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const rule = ruleOfDay(k), planned = planForToday(k), blocks = deepBlocksOn(k), nb = nextDeepBlock(k, nowMin);
+  const sess = recentSessions(6), lbl = (x) => fmtDate(x, { day: 'numeric' });
+  const pts = lastN(14, k).map((x) => ({ label: lbl(x), v: S.days[x]?.deepWork || 0 }));
+  const shutOn = isShutdownDay(k), shut = shutdownDone(k), sDone = shutStepsDone(k), sStreak = shutdownStreak(k), dd = S.deep?.days?.[k] || {};
+  const bored = boredOn(k), bStreak = boredStreak(k);
+  const tmrBlocks = deepBlocksOn(addDays(k, 1));
+  const stat = (ic, v, l) => `<div class="hstat"><span class="hstat-ic">${icon(ic, 16)}</span><strong>${v}</strong><span>${l}</span></div>`;
+  const blockRow = (b) => {
+    const s = minutesOf(b.start), live = nowMin >= s && nowMin < s + blockMins(b), past = nowMin >= s + blockMins(b);
+    return `<div class="quest ${past ? 'done' : ''}"><div class="q-ic" aria-hidden="true">🎯</div><div class="grow"><strong class="small q-t">${esc(b.title || 'Deep work')}</strong><div class="tiny muted">${fmtClock(s)} · ${fmtHM(blockMins(b))}${live ? ' · now' : ''}</div></div>${!past && !S.timer ? `<button class="btn sm ${live ? 'primary' : ''}" data-act="deep-block-start" data-id="${b.id}">Start</button>` : ''}</div>`;
+  };
+  return `
+  <div class="row between page-head"><h1>Focus</h1><button class="btn sm primary" data-act="focus">${icon('timer', 15)} Start</button></div>
+  <p class="small muted page-sub">Deep work: your hardest, most valuable work, done with full attention and no phone.</p>
+
+  <section class="card hb-hero" aria-label="Deep work today">
+    ${ring(st.pct, st.today >= st.goal ? 'var(--good)' : 'var(--accent)', 84, 8, `${st.today}m`, `${st.today} of ${st.goal} focused minutes today`)}
+    <div class="grow"><div class="hero-title" style="font-size:1.15rem">${st.today >= st.goal ? 'Daily goal reached. Well done.' : `${st.goal - st.today} min to your daily goal`}</div>
+      <div class="hb-hero-stats">
+        <span>${icon('flame', 15)} <strong>${st.streak}</strong> ${st.streak === 1 ? 'day' : 'days'} at goal</span>
+        <span>${icon('clock', 15)} <strong>${fmtHM(st.week)}</strong> this week</span>
+      </div></div>
+  </section>
+
+  ${S.timer ? focusCardHTML() : planned ? `<button class="card next-up" data-act="focus"><span class="nu-ic" aria-hidden="true">🎯</span><span class="grow"><span class="nu-kick">You planned this yesterday</span><strong class="nu-t">${esc(planned)}</strong><span class="nu-s">Start a ${DEFAULT_DURATION}-minute deep work block on it</span></span><span class="nu-cta">Start ${icon('arrowRight', 15)}</span></button>` : focusCardHTML()}
+
+  ${secH('🗓️', 'Deep work on your calendar', `<button class="btn sm ghost" data-act="deep-plan" data-v="today">${icon('plus', 14)} Book time</button>`)}
+  <div class="card">${blocks.length ? blocks.map(blockRow).join('') : `<div class="small muted">No deep work booked today. Book it like a meeting with yourself, and keep it.</div>`}
+    ${nb && !S.timer && minutesOf(nb.start) > nowMin ? `<div class="tiny muted" style="margin-top:8px">Next block at ${fmtClock(minutesOf(nb.start))}.</div>` : ''}</div>
+
+  ${secH('🌇', 'Shutdown ritual', `<span class="tiny muted">${shutOn ? `after ${fmtClock(minutesOf(shutdownTime()))}` : 'rest day'}</span>`)}
+  <div class="card stack sd-card ${shut ? 'sd-done' : ''}">
+    ${shut ? `<div class="row" style="gap:12px"><span class="big" aria-hidden="true">✅</span><div class="grow"><strong>Shutdown complete</strong><div class="small muted">at ${new Date(dd.shutAt).toLocaleTimeString(getLocale() || [], { hour: 'numeric', minute: '2-digit' })}. Work can wait until tomorrow.${dd.plan ? ` Tomorrow: ${esc(dd.plan)}.` : ''}</div></div></div>
+      <div class="row between"><span class="tiny muted">${icon('flame', 12)} ${sStreak} ${sStreak === 1 ? 'workday' : 'workdays'} in a row</span><button class="btn sm ghost" data-act="shut-reopen">Reopen</button></div>`
+    : `<div class="small muted">End the workday on purpose, so your mind can rest and come back sharp.</div>
+      <div>${SHUTDOWN_STEPS.map((x) => { const on = !!dd.shut?.[x.id]; return `<button class="check ${on ? 'on' : ''}" data-act="shut-step" data-v="${x.id}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">${x.t}</span><br><span class="tiny muted">${x.s}</span></span></button>`; }).join('')}</div>
+      <div><label class="lbl" for="sd-plan">Tomorrow’s deep work</label><input type="text" id="sd-plan" value="${esc(tomorrowPlan(k))}" maxlength="100" placeholder="e.g. Finish the login page for the capstone"></div>
+      ${tmrBlocks.length ? `<div class="tiny muted">Booked for tomorrow: ${tmrBlocks.map((b) => `${fmtClock(minutesOf(b.start))} ${esc(b.title || 'Deep work')}`).join(', ')}</div>` : `<button class="btn sm" data-act="deep-plan" data-v="tomorrow">${icon('calendar', 14)} Book tomorrow’s deep work block</button>`}
+      <button class="btn primary block" data-act="shut-done">Shutdown complete</button>
+      <div class="tiny muted center">${sDone}/${SHUTDOWN_STEPS.length} steps · ${sStreak} ${sStreak === 1 ? 'workday' : 'workdays'} in a row</div>`}
+  </div>
+
+  ${secH('🧘', 'Embrace boredom')}
+  <button class="check ${bored ? 'on' : ''}" data-act="bored-tick" aria-pressed="${bored}"><span class="box" aria-hidden="true">${bored ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">I waited without reaching for my phone today</span><br><span class="tiny muted">In a line, on a ride, before a meeting. ${bStreak ? `${bStreak} ${bStreak === 1 ? 'day' : 'days'} in a row.` : 'Your focus muscle grows in those quiet minutes.'}</span></span></button>
+
+  ${secH('📈', 'Your deep work', `<span class="tiny muted">goal ${st.goal} min/day</span>`)}
+  <div class="card">${barChart(pts, { color: 'var(--accent)', target: st.goal, fmt: (v) => v + ' min', label: 'Focused minutes, last 14 days' })}
+    <div class="hero-stats" style="margin-top:10px">${stat('target', `${st.goalDays7}/7`, 'days at goal')}${stat('clock', `${st.avg7}m`, 'daily average')}${stat('timer', `${st.longest}m`, 'longest block')}${stat('trophy', `${st.totalHours}h`, 'all time')}</div></div>
+  ${sess.length ? `<div class="card" style="margin-top:12px">${sess.map((x) => `<div class="quest"><div class="q-ic" aria-hidden="true">${x.full ? '✅' : '⏱️'}</div><div class="grow"><strong class="small">${esc(x.label || 'Deep work')}</strong><div class="tiny muted">${fmtDate(x.date)} · ${x.mins} min${x.ready === READY_STEPS.length ? ' · phone away' : ''}</div></div></div>`).join('')}</div>` : ''}
+
+  <div class="card stack" style="margin-top:16px"><div class="row" style="gap:10px"><span class="big" aria-hidden="true">${rule.ic}</span><div class="grow"><div class="tiny muted">Deep work idea of the day</div><strong>${rule.t}</strong></div></div><div class="small muted">${rule.s}</div></div>`;
+}
+/** Book a deep work block on the schedule, like a meeting with yourself. */
+function openDeepPlan(when = 'tomorrow') {
+  const plan = when === 'tomorrow' ? (($('#sd-plan')?.value || tomorrowPlan()).trim()) : planForToday();
+  const def = when === 'today' ? hhmm(Math.ceil((new Date().getHours() * 60 + new Date().getMinutes() + 5) / 15) * 15) : S.settings.wakeTime && minutesOf(S.settings.wakeTime) < 480 ? '08:00' : hhmm(minutesOf(S.settings.wakeTime || '07:00') + 90);
+  openModal(`<form data-form="deepblock" novalidate><div class="row between"><h2>🗓️ Book deep work</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
+    <p class="small muted">Treat it like a meeting with yourself. It shows up on your Time schedule.</p>
+    <div class="seg" role="radiogroup" aria-label="Day">${[['today', 'Today'], ['tomorrow', 'Tomorrow']].map(([v, n]) => `<button type="button" role="radio" aria-checked="${v === when}" class="${v === when ? 'on' : ''}" data-act="dp-day" data-v="${v}">${n}</button>`).join('')}</div>
+    <label class="lbl" for="dp-title">What will you work on?</label><input type="text" id="dp-title" value="${esc(plan)}" maxlength="60" placeholder="e.g. Write the CPET 240 lecture">
+    <label class="lbl" for="dp-start">Start</label><input type="time" id="dp-start" value="${def}">
+    <div class="lbl">Length</div>
+    <div class="seg" role="radiogroup" aria-label="Length">${DURATIONS.map((m) => `<button type="button" role="radio" aria-checked="${m === DEFAULT_DURATION}" class="${m === DEFAULT_DURATION ? 'on' : ''}" data-act="dp-len" data-v="${m}">${m} min</button>`).join('')}</div>
+    <button class="btn primary block" style="margin-top:16px" type="submit">Book it</button></form>`, { label: 'Book deep work' });
 }
 
 // ----- Feed: immersive, personalized "For You" reels (algorithm in feed.js) -----
@@ -1402,8 +1493,8 @@ function viewStats() {
   <div class="sec"><h2>🗓️ Weekly reviews</h2><button class="btn sm" data-act="open-weekly">${S.reviews[weekStart(today())] ? 'Edit this week' : 'Do review'}</button></div>
   <div class="card">${reviews.length ? reviews.map(([wk, r]) => `<div class="insight small" style="border-left-color:var(--gold)"><strong>Week of ${fmtDate(wk, { month: 'short', day: 'numeric' })}</strong>${r.avg != null ? ` · score ${r.avg}` : ''}${r.focusHabit ? ` · focus: ${esc(r.focusHabit)}` : ''}${r.proud ? `<br>🏆 ${esc(r.proud)}` : ''}${r.nextWeek ? `<br>➡️ ${esc(r.nextWeek)}` : ''}</div>`).join('') : '<div class="empty">Weekly reviews turn data into direction. Do your first one this weekend.</div>'}</div>
 
-  <div class="sec"><h2>⏱️ Focused work</h2><span class="muted small">goal 60 min/day</span></div>
-  <div class="card">${barChart(focusPts, { color: 'var(--accent)', target: 60, fmt: (v) => v + ' min', label: 'Focused minutes, last 14 days' })}</div>
+  <div class="sec"><h2>⏱️ Focused work</h2><span class="muted small">goal ${deepGoal()} min/day</span></div>
+  <div class="card">${barChart(focusPts, { color: 'var(--accent)', target: deepGoal(), fmt: (v) => v + ' min', label: 'Focused minutes, last 14 days' })}</div>
   <div class="sec"><h2>😴 Sleep</h2><span class="muted small">goal ${st.sleepTarget}h</span></div>
   <div class="card">${barChart(sleepPts, { color: 'var(--blue)', target: st.sleepTarget, max: Math.max(10, st.sleepTarget + 2), fmt: (v) => v + 'h', label: 'Sleep hours, last 14 days' })}</div>
   <div class="sec"><h2>💧 Water</h2><span class="muted small">goal ${st.waterTarget} glasses</span></div>
@@ -1892,22 +1983,27 @@ function commitWizard() {
 // ---------- Focus timer (survives reloads: stored as start + duration) ----------
 const timerLeftMs = () => (S.timer ? Math.max(0, S.timer.start + S.timer.dur - Date.now()) : 0);
 const timerLeftText = () => { const s = Math.ceil(timerLeftMs() / 1000); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
-function openFocus(label) {
+const readyBtn = (r) => { const on = !!UI.foReady[r.id]; return `<button type="button" class="check ${on ? 'on' : ''}" data-act="fo-ready" data-v="${r.id}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">${r.t}</span><br><span class="tiny muted">${r.s}</span></span></button>`; };
+function openFocus(label, mins) {
   if (S.timer) { renderFocusRunning(); return; }
   const pr = S.days[today()]?.morning?.priorities?.find((p) => p.t?.trim() && !p.done);
-  const def = label || pr?.t || S.days[today()]?.morning?.goalAction || '';
-  openModal(`<div class="row between"><h2>⏱️ Focus session</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
-    <p class="small muted">One task. Phone face down. Notifications off. When the timer ends, your minutes are logged automatically.</p>
+  const def = label || planForToday() || pr?.t || S.days[today()]?.morning?.goalAction || '';
+  const lens = [...new Set([15, ...DURATIONS, ...(mins ? [mins] : [])])].sort((a, b) => a - b), pick = mins || DEFAULT_DURATION;
+  openModal(`<div class="row between"><h2>⏱️ Deep work block</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
+    <p class="small muted">One hard task, full attention. When the timer ends, your minutes are logged automatically.</p>
     <label class="lbl" for="fo-label">What will you focus on?</label><input type="text" id="fo-label" value="${esc(def)}" placeholder="e.g. Finish the report" maxlength="80">
-    <div class="lbl">Duration</div>
-    <div class="grid g4">${[15, 25, 50, 90].map((m) => `<button class="btn ${m === 25 ? 'primary' : ''}" data-act="focus-start" data-v="${m}">${m} min</button>`).join('')}</div>
-    <div class="tiny muted center" style="margin-top:12px">${S.focusLog.length} sessions completed so far</div>`, { label: 'Focus session', onClose: render });
+    <div class="lbl">Before you start</div>
+    <div id="fo-ready">${READY_STEPS.map(readyBtn).join('')}</div>
+    <div class="lbl">Length · tap to start</div>
+    <div class="grid g4">${lens.map((m) => `<button class="btn ${m === pick ? 'primary' : ''}" data-act="focus-start" data-v="${m}">${m} min</button>`).join('')}</div>
+    <div class="tiny muted center" style="margin-top:12px">${S.focusLog.length} sessions completed so far</div>`, { label: 'Deep work block', onClose: render });
 }
 function renderFocusRunning() {
   const t = S.timer, total = t.dur;
   openModal(`<div class="row between"><h2>⏱️ ${esc(t.label || 'Deep work')}</h2><button class="icon-btn" data-act="modal-close" aria-label="Minimize timer">–</button></div>
     <div class="focus-ring" id="focus-ring">${ring(100 - (timerLeftMs() / total) * 100, 'var(--gold)', 220, 12)}<div class="focus-time" data-timer-text aria-live="off">${timerLeftText()}</div></div>
-    <div class="quote small center" style="margin:8px 0 16px">“${esc(daily(C.wisdom, 7).q)}”</div>
+    <div class="quote small center" style="margin:8px 0 8px">“${esc(daily(C.wisdom, 7).q)}”</div>
+    <div class="tiny muted center" style="margin-bottom:16px">Phone away. If a thought pulls at you, write it down and come back to the task.</div>
     <div class="grid"><button class="btn" data-act="focus-cancel">Cancel</button><button class="btn primary" data-act="focus-stop">Stop & log</button></div>
     <div class="tiny muted center" style="margin-top:12px">You can close this — the timer keeps running.</div>`, { label: 'Focus timer running', onClose: render });
 }
@@ -1916,7 +2012,7 @@ function finishFocus(full) {
   const mins = full ? Math.round(t.dur / 60000) : Math.floor((Date.now() - t.start) / 60000);
   S.timer = null;
   const k = today();
-  if (mins >= 1) { const d = day(k); d.deepWork = (d.deepWork || 0) + mins; S.focusLog.push({ date: k, mins, label: t.label, full }); }
+  if (mins >= 1) { const d = day(k); d.deepWork = (d.deepWork || 0) + mins; S.focusLog.push({ date: k, mins, label: t.label, full, ...(t.ready != null ? { ready: t.ready } : {}) }); }
   persist();
   document.title = 'Light';
   if (modalOpen() && $('#focus-ring')) closeModal(); else render();
@@ -2105,6 +2201,8 @@ function openSettings() {
       <div><label class="lbl" for="s-sleep">Sleep goal (hours)</label><input type="number" id="s-sleep" value="${st.sleepTarget}" min="4" max="12" step="0.5"></div>
       <div><label class="lbl" for="s-bed">Target bedtime</label><input type="time" id="s-bed" value="${st.bedTime}"></div>
       <div><label class="lbl" for="s-wake">Target wake time</label><input type="time" id="s-wake" value="${st.wakeTime}"></div>
+      <div><label class="lbl" for="s-deep">Deep work goal (min/day)</label><input type="number" id="s-deep" value="${deepGoal()}" min="5" max="600" step="5"></div>
+      <div><label class="lbl" for="s-shut">Workday shutdown time</label><input type="time" id="s-shut" value="${shutdownTime()}"></div>
       <div><label class="lbl" for="s-social">Social media limit (min/day)</label><input type="number" id="s-social" value="${st.socialLimit}" min="0"></div>
       <div><label class="lbl" for="s-wu">Weight unit</label><select id="s-wu"><option ${st.weightUnit === 'kg' ? 'selected' : ''}>kg</option><option ${st.weightUnit === 'lb' ? 'selected' : ''}>lb</option></select></div>
     </div>
@@ -2162,12 +2260,27 @@ const A = {
   'focus-from-wiz': () => { const lbl = wiz?.draft?.priorities?.[0]?.t; wiz = null; closeModal(); openFocus(lbl); },
   'focus-start': (el) => {
     const mins = +el.dataset.v;
-    S.timer = { start: Date.now(), dur: mins * 60000, label: $('#fo-label').value.trim() };
+    S.timer = { start: Date.now(), dur: mins * 60000, label: $('#fo-label').value.trim(), ready: READY_STEPS.filter((r) => UI.foReady[r.id]).length };
+    UI.foReady = {};
     persist(); buzz(20);
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     renderFocusRunning();
   },
   'focus-stop': () => finishFocus(false),
+  'fo-ready': (el) => { UI.foReady[el.dataset.v] = !UI.foReady[el.dataset.v]; const r = READY_STEPS.find((x) => x.id === el.dataset.v); if (r) el.outerHTML = readyBtn(r); buzz(8); },
+  'deep-block-start': (el) => { const b = deepBlocksOn().find((x) => x.id === el.dataset.id); if (!b) return; openFocus(b.title, blockMins(b)); },
+  'deep-plan': (el) => openDeepPlan(el.dataset.v || 'tomorrow'),
+  'dp-day': (el) => markRadio('dp-day', el),
+  'dp-len': (el) => markRadio('dp-len', el),
+  'shut-step': (el) => { toggleShutStep(el.dataset.v); persist(); buzz(8); render(); },
+  'shut-done': () => {
+    const p = $('#sd-plan'); if (p) setTomorrowPlan(p.value);
+    completeShutdown(); persist(); burst(); buzz([40, 30, 40]);
+    const n = shutdownStreak();
+    render(); toast(`🌇 Shutdown complete. Work can wait until tomorrow · ${n} ${n === 1 ? 'day' : 'days'} in a row`, { ms: 5000 });
+  },
+  'shut-reopen': () => { reopenShutdown(); persist(); render(); },
+  'bored-tick': () => { const on = toggleBored(); persist(); buzz(on ? 18 : 8); render(); if (on) toast(`🧘 Boredom rep done · ${boredStreak()} ${boredStreak() === 1 ? 'day' : 'days'} in a row`); },
   'focus-cancel': () => { if (!confirm('Cancel this session without logging it?')) return; S.timer = null; persist(); document.title = 'Light'; closeModal(); },
   chest: () => openChest(),
   qn: (el) => { const i = $('#qn-v'); i.value = Math.max(0, (+i.value || 0) + +el.dataset.s); },
@@ -2240,8 +2353,15 @@ const A = {
     if (!on) return;
     const t = todayHabits();
     if (k === today() && t.due.length && t.done.length === t.due.length) { const pd = perfectDays(); burst(); toast(`🎉 Every habit done today · ${pd} perfect ${pd === 1 ? 'day' : 'days'} in a row`); }
-    else if (k === today()) { const n = currentStreak(h); toast(`🔥 ${h.name}: ${n} ${n === 1 ? 'day' : 'days'} in a row`); }
+    else if (k === today()) { const n = currentStreak(h); toast(h.identity ? `🔥 ${n} ${n === 1 ? 'day' : 'days'} in a row · a vote for “${h.identity}”` : `🔥 ${h.name}: ${n} ${n === 1 ? 'day' : 'days'} in a row`); }
     else toast(`✓ ${h.name} logged for ${fmtDate(k, { weekday: 'long' })}`);
+  },
+  'habit-mini': (el) => {
+    const h = habit(el.dataset.id); if (!h) return;
+    toggleHabit(h.id, today(), true, true);
+    persist(); render(); buzz(18);
+    const n = currentStreak(h);
+    toast(`🔥 Two-minute version counts. ${h.name}: ${n} ${n === 1 ? 'day' : 'days'} in a row`);
   },
   'habit-new': () => openHabit(),
   'habit-edit': (el) => openHabit(el.dataset.id),
@@ -2504,12 +2624,24 @@ function addLoanRecord(amt, date) {
   render();
 }
 const FORMS = {
+  deepblock: () => {
+    const start = $('#dp-start').value;
+    if (!start) { toast('Set a start time'); $('#dp-start').focus(); return; }
+    const date = $('[data-act="dp-day"].on')?.dataset.v === 'today' ? today() : addDays(today(), 1);
+    const mins = +($('[data-act="dp-len"].on')?.dataset.v || DEFAULT_DURATION);
+    const title = $('#dp-title').value.trim();
+    planDeepBlock({ date, start, mins, title });
+    if (title && date !== today()) setTomorrowPlan(title);
+    if (date !== today()) { const d = deepDay(); d.shut.tomorrow = 1; }
+    persist(); closeModal(); buzz(); render();
+    toast(`🗓️ Deep work booked ${date === today() ? 'today' : 'tomorrow'} at ${fmtClock(minutesOf(start))} · ${mins} min`);
+  },
   habit: (f) => {
     const name = $('#hb-name').value.trim();
     if (!name) { toast('Please name your habit'); $('#hb-name').focus(); return; }
     const days = $$('[data-act="hb-day"].on').map((b) => +b.dataset.v);
     if (!days.length) { toast('Pick at least one day'); return; }
-    const data = { name, days, ic: $('[data-act="hb-ic"].on')?.dataset.v || '🎯', time: $('#hb-time').value || '', note: $('#hb-note').value };
+    const data = { name, days, ic: $('[data-act="hb-ic"].on')?.dataset.v || '🎯', time: $('#hb-time').value || '', note: $('#hb-note').value, identity: $('#hb-identity').value, cue: $('#hb-cue').value, mini: $('#hb-mini').value };
     const id = f.dataset.id;
     if (id) updateHabit(id, data); else addHabit(data);
     closeModal(); persist(); render(); toast(id ? '✓ Habit saved' : `✓ ${name} added`);
@@ -2608,6 +2740,8 @@ const FORMS = {
     st.bedTime = $('#s-bed').value || st.bedTime;
     st.wakeTime = $('#s-wake').value || st.wakeTime;
     st.socialLimit = Math.max(0, +$('#s-social').value || 0);
+    st.deepGoal = clamp(Math.round(+$('#s-deep').value || 60), 5, 600);
+    st.shutdownTime = $('#s-shut').value || st.shutdownTime;
     st.weightUnit = $('#s-wu').value;
     st.haptics = $('#s-haptics').checked;
     const lines = (id) => $(id).value.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -2637,6 +2771,7 @@ document.addEventListener('input', (e) => {
   if (k === 'bed' || k === 'wake') { const s = $('#sleep-h'); if (s) s.textContent = sleepHours(wiz.draft) ?? '–'; }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'sd-plan') { setTomorrowPlan(e.target.value); save(); return; }
   if (e.target.id !== 'import-file') return;
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();

@@ -764,6 +764,7 @@ patterns.unshift([/^Glass (\d+) of (\d+) · \+5 XP$/, 'Baso $1 sa $2 · +5 XP'])
 Object.assign(dict, {
   'Habits': 'Habits', 'Add habit': 'Magdagdag ng habit', 'Add a habit': 'Magdagdag ng habit', 'New habit': 'Bagong habit', 'Edit habit': 'I-edit ang habit', 'Habit': 'Habit',
   "Tick each one when it's done. Missing once is normal; just never miss twice.": 'I-tick bawat isa kapag tapos na. Normal ang lumiban nang isang beses; huwag lang dalawang beses sunod.',
+  "Tick each one when it's done. Every tick is a vote for who you're becoming. Missing once is normal; just never miss twice.": 'I-tick bawat isa kapag tapos na. Bawat tick ay boto para sa taong gusto mong maging. Normal ang lumiban nang isang beses; huwag lang dalawang beses sunod.',
   'Rest day today': 'Pahinga ngayon', 'streaks are safe': 'ligtas ang streaks', 'Rest day': 'Pahinga', 'Today': 'Ngayon', 'Icon': 'Icon', 'Days': 'Mga araw',
   'Time (optional)': 'Oras (optional)', 'Move up': 'Itaas', 'Move down': 'Ibaba', 'Remove': 'Tanggalin', 'Add record': 'Mag-record',
   'No habits yet': 'Wala pang habits', 'Start with one small thing you want to do every day.': 'Magsimula sa isang maliit na bagay na gusto mong gawin araw-araw.',
@@ -774,6 +775,22 @@ Object.assign(dict, {
   'missed last time': 'lumiban noong huli', 'Please name your habit': 'Pangalanan ang habit mo', 'Pick at least one day': 'Pumili ng kahit isang araw',
   'Habit saved': 'Na-save ang habit', 'Your 2027 routine is set up': 'Naka-set up na ang 2027 routine mo',
   'Morning walk': 'Lakad sa umaga', 'AWS study hour': 'AWS study hour', 'Civil Service review': 'Review sa Civil Service', 'Read before bed': 'Magbasa bago matulog',
+});
+// Atomic Habits + Focus (Deep Work)
+Object.assign(dict, {
+  'Atomic Habits': 'Atomic Habits', 'Make it obvious': 'Gawing halata', 'Make it attractive': 'Gawing kaakit-akit', 'Make it easy': 'Gawing madali', 'Make it satisfying': 'Gawing nakakasiya',
+  'Make it stick (Atomic Habits)': 'Para tumagal (Atomic Habits)', 'Who does this make you?': 'Sino ka dahil dito?', 'After I… (habit stacking)': 'Pagkatapos kong… (habit stacking)',
+  'Two-minute version': 'Dalawang-minutong bersyon', 'two-minute version': 'dalawang-minutong bersyon',
+  'Focus': 'Focus', 'Deep work block': 'Deep work block', 'Before you start': 'Bago ka magsimula', 'Phone in another room': 'Ang phone sa ibang kwarto',
+  'Notifications and chats closed': 'Sarado ang notifications at chats', 'One clear task': 'Isang malinaw na gawain', 'Length · tap to start': 'Haba · i-tap para magsimula',
+  'Deep work on your calendar': 'Deep work sa calendar mo', 'Book time': 'Mag-book ng oras', 'Book deep work': 'Mag-book ng deep work', 'Book it': 'I-book',
+  'Shutdown ritual': 'Shutdown ritual', 'Shutdown complete': 'Shutdown complete', 'Reopen': 'Buksan ulit', 'End the workday': 'Tapusin ang araw ng trabaho',
+  'Look over today’s tasks and messages': 'Silipin ang mga gawain at mensahe ngayon', 'Write down every open loop': 'Isulat ang lahat ng hindi pa tapos',
+  'Plan tomorrow’s deep work': 'I-plano ang deep work bukas', 'Check tomorrow’s calendar': 'Tingnan ang calendar bukas', 'Tomorrow’s deep work': 'Deep work bukas',
+  'Book tomorrow’s deep work block': 'Mag-book ng deep work block bukas', 'Embrace boredom': 'Yakapin ang pagkabagot',
+  'I waited without reaching for my phone today': 'Naghintay ako ngayon nang hindi dinadampot ang phone', 'Your deep work': 'Ang deep work mo',
+  'Deep work idea of the day': 'Ideya ng araw tungkol sa deep work', 'You planned this yesterday': 'Pinlano mo ito kahapon',
+  'Deep work goal (min/day)': 'Goal sa deep work (min/araw)', 'Workday shutdown time': 'Oras ng shutdown sa trabaho',
 });
 patterns.unshift(
   [/^(\d+) to go today$/, '$1 pa ngayong araw'],

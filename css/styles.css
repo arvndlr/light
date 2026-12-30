@@ -1356,3 +1356,30 @@ body.modal-open .sos { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sos { transition: opacity .2s; } .sos.tuck { transform: none; } }
 /* Section titles: a bit more room above, so long screens read in clear blocks. */
 .sec { margin-top: 30px; }
+
+/* ---------- Atomic Habits (Habits tab) ---------- */
+.hb-cue { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.hb-cue .i { flex: none; }
+.hb-id { display: flex; align-items: flex-start; gap: 6px; margin: 6px 4px 0; color: var(--muted); }
+.hb-id .i { flex: none; margin-top: 2px; color: var(--accent-text); }
+.hb-id strong { color: var(--text); font-weight: 650; }
+.hb-mini { display: flex; align-items: center; gap: 8px; width: calc(100% - 8px); margin: 6px 4px 0; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--line-strong); text-align: left; color: var(--muted); }
+.hb-mini strong { color: var(--text); }
+.hb-mini .i { flex: none; color: var(--accent-text); }
+.hb-warn .grow { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.hb-mini-btn { white-space: normal; text-align: left; }
+.hb-atomic .quote { margin: 0; }
+.hb-laws { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 420px) { .hb-laws { grid-template-columns: 1fr; } }
+.hb-law { display: flex; gap: 10px; align-items: flex-start; }
+.hb-law > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.hb-law-n { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 800; background: var(--accent-soft); color: var(--accent-text); }
+.hb-make { margin-top: 14px; padding: 4px 12px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.hb-make summary { cursor: pointer; margin-top: 8px; }
+.hb-make .tiny { margin-top: 4px; }
+
+/* ---------- Focus tab (Deep Work) ---------- */
+#fo-ready .check { margin-top: 0; }
+#fo-ready .check + .check { margin-top: 8px; }
+.sd-card.sd-done { border-color: color-mix(in srgb, var(--good) 35%, transparent); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
+.sd-card .check .tiny { font-weight: 500; }
