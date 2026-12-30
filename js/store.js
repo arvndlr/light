@@ -23,6 +23,7 @@ export const DEFAULTS = () => ({
     hygAM: ['Brush teeth', 'Wash face', 'Shower', 'Sunscreen', 'Deodorant', 'Groom hair'],
     deepGoal: 60, shutdownTime: '17:00', // Focus tab: focused minutes a day, and when the shutdown ritual shows up
     gcalClientId: '', // Google Calendar: OAuth web client ID pasted on this device ('' = use js/config.js)
+    simple: true, // simple mode: only the everyday essentials show; false = "Show more features" (nothing is ever deleted either way)
     hygPM: ['Wash face', 'Brush teeth', 'Floss', 'Moisturize', 'Lay out tomorrow\'s clothes', 'Screens off 30 min before bed'],
   },
   days: {},     // 'YYYY-MM-DD' -> { water, exercise, deepWork, hygAM, hygPM, morning, evening }

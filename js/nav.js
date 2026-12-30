@@ -18,6 +18,16 @@ export const MORE_INFO = {
   grow: 'Fitness, health, comedy, EQ, freedom, journal',
 };
 
+/**
+ * Simple mode (Settings → "Show more features" off, the default): these pages are tucked away.
+ * Nothing is deleted. Their data stays, and turning the setting on brings them back.
+ */
+export const EXTRA_TABS = ['time', 'feed', 'me', 'grow'];
+/** Pages shown in a mode: every page, or every page but the extras in simple mode. */
+export const shownTabs = (simple) => TABS.filter(([id]) => !simple || !EXTRA_TABS.includes(id));
+/** What the More sheet lists in a mode. */
+export const moreTabs = (simple) => shownTabs(simple).filter(([id]) => !MAIN_TABS.includes(id));
+
 export const isTab = (id) => TABS.some(([t]) => t === id);
 export const isMain = (id) => MAIN_TABS.includes(id);
 export const inMore = (id) => isTab(id) && !isMain(id);

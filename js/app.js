@@ -21,7 +21,7 @@ import { TIME_CATS, KINDS, timeCat, blockMins, fmtHM, blocksOn, dayMinutes, time
 import { DISCLAIMER, RED_FLAGS, EMERGENCY, IMMUNITY, ASTHMA_BASICS, TRIGGERS, EXERCISE_TIPS, FOODS, MYTHS, BREATHING, breathing, SYMPTOMS, asthmaControl } from './health.js';
 import { figureSVG, hasFigure, poseCount, animateFigures } from './figures.js';
 import { setLang, LANGS, locale, tr, getLang } from './i18n.js';
-import { TABS, MORE_TABS, MORE_INFO, isMain, inMore } from './nav.js';
+import { TABS, MORE_INFO, isMain, inMore, shownTabs, moreTabs } from './nav.js';
 import { setLocale, getLocale } from './util.js';
 import { parseVoice, applyVoice, voiceLogOn, micKind, listen, stopListening, isListening, onDeviceStatus, installOnDevice } from './voice.js';
 import {
@@ -40,7 +40,7 @@ import {
 } from './gcal.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.17.0';
+const APP_VERSION = '3.18.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -151,6 +151,8 @@ function persist() {
 
 // ---------- Rendering ----------
 const UI = { foReady: {}, tab: 'today', range: 30, domain: 'overall', grow: 'fitness', hyg: null, fitGroup: 'All', mType: 'out', mCat: 'food', mLoanAct: 'pay', mLoan: null, mMonth: null, mRange: 30, tDay: null, tRange: 7, tbCat: 'learn', scView: 'today', scAll: false, me: 'who', quiz: null, valSel: [] };
+/** Simple mode (the default): only the everyday essentials show. Settings → "Show more features" brings the rest back. */
+const simple = () => S.settings.simple !== false;
 const firstName = () => (S.profile?.name || 'friend').split(' ')[0];
 
 /**
@@ -166,10 +168,13 @@ function render({ full = false } = {}) {
       view.innerHTML = viewOnboard();
       return;
     }
-    nav.classList.remove('hide'); $('#sos').classList.remove('hide');
+    nav.classList.remove('hide');
+    // Simple mode: the floating Urge button lives in Today's quick row instead, so it never covers a card.
+    $('#sos').classList.toggle('hide', simple());
+    document.body.classList.toggle('simple', simple());
     // Phones: four main tabs + More. Laptops: the side rail shows every tab (the extra ones are hidden on phones by CSS).
     const moreOn = inMore(UI.tab);
-    nav.innerHTML = `<img class="nav-logo" src="icons/icon.svg" alt="Light">` + TABS.map(([id, ic, n]) =>
+    nav.innerHTML = `<img class="nav-logo" src="icons/icon.svg" alt="Light">` + shownTabs(simple()).map(([id, ic, n]) =>
       `<button class="nav-btn ${isMain(id) ? '' : 'nav-extra'} ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}><span class="ic">${icon(ic, 22)}</span>${n}</button>`).join('')
       + `<button class="nav-btn nav-more ${moreOn ? 'on' : ''}" data-act="more-tabs" aria-haspopup="dialog" ${moreOn ? 'aria-current="page"' : ''}><span class="ic">${icon('grid', 22)}</span><span data-i18n-skip>${moreLabel()}</span></button>`;
     document.body.classList.toggle('feed-mode', UI.tab === 'feed');
@@ -195,7 +200,8 @@ function openMoreTabs() {
   const tile = ([id, ic, n]) => `<button class="card more-tile ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}>
     <span class="mt-ic">${icon(ic, 22)}</span><strong>${n}</strong><span class="tiny muted">${MORE_INFO[id]}</span></button>`;
   openModal(`<div class="row between"><h2 data-i18n-skip>${moreLabel()}</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
-    <div class="more-grid">${MORE_TABS.map(tile).join('')}</div>
+    <div class="more-grid">${moreTabs(simple()).map(tile).join('')}</div>
+    ${simple() ? `<p class="tiny muted more-hint">Time, Feed, Me and Grow are tucked away to keep Light simple. Your data there is safe. Turn on “Show more features” in Settings to bring them back.</p>` : ''}
     <button class="btn ghost more-settings" data-act="settings">${icon('settings', 16)}Settings</button>`, { label: 'More pages' });
 }
 
@@ -290,6 +296,7 @@ function nextUp() {
   const p = d.morning?.priorities?.find((x) => x.t?.trim() && !x.done);
   if (p && h < 20) return { ic: '🎯', kick: 'Focus on', t: p.t, s: 'Start a focus session and protect it', act: 'focus', cta: 'Focus' };
   if ((d.water || 0) < st.waterTarget) return { ic: '💧', kick: 'Quick win', t: `Drink a glass of water (${d.water || 0}/${st.waterTarget})`, s: '+5 XP · takes 30 seconds', act: 'water+', cta: '+1' };
+  if (simple()) return { ic: '✨', kick: 'All caught up', t: 'You’re winning today', s: 'Nothing else needs you right now.' };
   if (h >= 20 && hygRatio(d, 'hygPM') < 1) return { ic: '🪥', kick: 'Wind down', t: 'Night routine', s: 'Look after future-you', act: 'hyg-pm', cta: 'Open' };
   if (!jokesOn(k) && !d.evening?.funny) return { ic: '😂', kick: 'Comedy rep', t: 'Write one joke today', s: daily(C.comedy).p, act: 'go-comedy', cta: 'Write' };
   return { ic: '✨', kick: 'All caught up', t: 'You’re winning today', s: 'Explore the feed or go live your life', act: 'tab', tab: 'feed', cta: 'Feed' };
@@ -297,9 +304,10 @@ function nextUp() {
 function nextUpHTML() {
   const n = nextUp();
   if (!n) return '';
-  return `<button class="card next-up" data-act="${n.act}" ${n.tab ? `data-tab="${n.tab}"` : ''}>
-    <span class="nu-ic" aria-hidden="true">${n.ic}</span>
-    <span class="grow"><span class="nu-kick">${n.kick}</span><strong class="nu-t">${esc(n.t)}</strong><span class="nu-s">${esc(n.s)}</span></span>
+  const inner = `<span class="nu-ic" aria-hidden="true">${n.ic}</span>
+    <span class="grow"><span class="nu-kick">${n.kick}</span><strong class="nu-t">${esc(n.t)}</strong><span class="nu-s">${esc(n.s)}</span></span>`;
+  if (!n.act) return `<div class="card next-up calm">${inner}</div>`;
+  return `<button class="card next-up" data-act="${n.act}" ${n.tab ? `data-tab="${n.tab}"` : ''}>${inner}
     <span class="nu-cta">${n.cta} ${icon('arrowRight', 15)}</span></button>`;
 }
 function focusCardHTML() {
@@ -308,6 +316,13 @@ function focusCardHTML() {
   }
   const d = S.days[today()] || {};
   return `<button class="card focus-start" data-act="focus"><span class="big" aria-hidden="true">⏱️</span><span class="grow" style="text-align:left"><strong>Start a focus session</strong><br><span class="small muted">${d.deepWork || 0} of ${deepGoal()} min focused today</span></span><span class="pill gold">Start</span></button>`;
+}
+/** Today's focus in one card: the running session, the next deep work block you booked, or a quick start. */
+function focusNextHTML() {
+  const k = today(), m = nowMins(), nb = S.timer ? null : nextDeepBlock(k, m);
+  if (!nb) return focusCardHTML();
+  const s = minutesOf(nb.start), live = m >= s;
+  return `<button class="card focus-start" data-act="deep-block-start" data-id="${nb.id}"><span class="big" aria-hidden="true">🎯</span><span class="grow" style="text-align:left"><strong>${esc(nb.title || 'Deep work')}</strong><br><span class="small muted">${live ? 'Your focus block is on now' : `Next focus block at ${fmtClock(s)}`} · ${fmtHM(blockMins(nb))}</span></span><span class="pill gold">Start</span></button>`;
 }
 /** Section header: emoji token (turned into a line icon), title, optional right-side action. */
 const secH = (ic, title, right = '', id = '') => `<div class="sec"${id ? ` id="${id}"` : ''}><h2>${ic} ${title}</h2>${right}</div>`;
@@ -337,7 +352,52 @@ function planHTML() {
     </details>
   </section>`;
 }
+/** Simple Today: the one place for your day. Next step, voice log, habits, focus, quick logs and goals. */
+function viewTodaySimple() {
+  const k = today(), d = S.days[k] || {}, st = S.settings, y = addDays(k, -1), h = hour();
+  const greet = h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const gs = goals(), water = d.water || 0;
+  const pr = (d.morning?.priorities || []).map((p, i) => ({ ...p, i })).filter((p) => p.t?.trim());
+  const missedYesterday = S.profile.created <= y && !S.days[y]?.evening && h < 15;
+  const qa = (act, ic, tint, label, extra = '') => `<button class="qa" data-act="${act}" ${extra}><span class="qa-ic" style="--qa:${tint}">${icon(ic, 20)}</span>${label}</button>`;
+  return `
+  <header class="today-head">
+    <div class="grow"><div class="muted small">${fmtDate(k, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet}, ${esc(firstName())}</h1></div>
+    <button class="icon-btn" data-act="settings" aria-label="Settings">${icon('settings', 20)}</button>
+  </header>
+
+  ${nextUpHTML()}
+  ${missedYesterday ? `<button class="card banner-btn" data-act="open-evening-y"><span class="ico" aria-hidden="true">🕰️</span> <span><strong>Yesterday's evening check-in is missing.</strong> <span class="small muted">Log it now so your stats stay true.</span></span></button>` : ''}
+  ${reviewDue() ? `<button class="card banner-btn" data-act="open-weekly"><span class="ico" aria-hidden="true">🗓️</span> <span><strong>Your weekly review is ready.</strong> <span class="small muted">See your week and pick one thing to improve.</span></span></button>` : ''}
+  ${voiceCardHTML()}
+
+  <nav class="quick q4" aria-label="Quick log">
+    ${qa('water+', 'droplet', 'var(--blue)', `Water ${water}/${st.waterTarget}`)}
+    ${qa('quick-add', 'wallet', 'var(--amber)', 'Spend', 'data-v="out"')}
+    ${qa('log-exercise', 'activity', 'var(--good)', 'Move')}
+    ${qa('sos', 'wind', 'var(--bad)', 'Urge')}
+  </nav>
+
+  ${habitsStripHTML()}
+
+  ${secH('⏱️', 'Focus', `<span class="tiny muted">${d.deepWork || 0} of ${deepGoal()} min</span>`)}
+  ${focusNextHTML()}
+
+  ${secH('🎯', 'Goals', '<button class="btn sm ghost" data-act="settings">Edit</button>')}
+  <div class="card">
+    ${d.morning?.goal ? `<div class="today-goal"><span class="tiny muted">Today’s goal</span><strong>${esc(d.morning.goal)}</strong></div>` : ''}
+    ${gs.length ? `<div class="goal-list">${gs.map((g) => `<div><div class="row between small"><span>${esc(g.t)}</span><span class="muted">${g.p}%</span></div><div class="xpbar thin"><i style="width:${g.p}%"></i></div></div>`).join('')}</div>` : '<div class="small muted">Add your goals in Settings.</div>'}
+    ${pr.length ? `<div class="small muted" style="margin:16px 0 8px">Top priorities</div>` + pr.map((p) =>
+      `<button class="check ${p.done ? 'on' : ''}" data-act="prio" data-i="${p.i}" aria-pressed="${!!p.done}"><span class="box" aria-hidden="true">${p.done ? '✓' : ''}</span><span>${esc(p.t)}</span></button>`).join('') : ''}
+  </div>
+
+  <div class="grid checkins">
+    <button class="card checkin-card ${d.morning ? 'done' : ''}" data-act="open-morning"><span class="big" aria-hidden="true">🌅</span><span><strong>Morning</strong><br><span class="small muted">${d.morning ? 'Done · tap to edit' : '10-min check-in'}</span></span></button>
+    <button class="card checkin-card ${d.evening ? 'done' : ''}" data-act="open-evening"><span class="big" aria-hidden="true">🌙</span><span><strong>Evening</strong><br><span class="small muted">${d.evening ? 'Done · tap to edit' : '10-min check-in'}</span></span></button>
+  </div>`;
+}
 function viewToday() {
+  if (simple()) return viewTodaySimple();
   const k = today(), d = S.days[k] || {}, st = S.settings, y = addDays(k, -1);
   const xp = computeXP(), lvl = levelOf(xp), lo = xpFor(lvl), hi = xpFor(lvl + 1);
   const q = quests(), qd = q.filter((x) => x.done).length, pct = Math.round((qd / q.length) * 100);
@@ -531,15 +591,17 @@ function viewMoney() {
   const mk = UI.mMonth || k.slice(0, 7);
   const list = S.tx.filter((t) => t.date.startsWith(mk)).sort((a, b2) => (b2.date + b2.id).localeCompare(a.date + a.id));
   const active = b.loans.filter((l) => !l.done), paidOff = b.loans.filter((l) => l.done);
+  const sm = simple(), addSec = `<div class="sec" id="money-add"><h2>➕ Add</h2></div>
+  ${addTxForm(k)}`;
 
   return `
-  <div class="row between page-head"><h1>Money</h1><button class="btn sm primary" data-act="quick-add" data-v="out">${icon('plus', 15)} Add record</button></div>
+  ${sm ? '<div class="page-head"><h1>Money</h1></div>' : `<div class="row between page-head"><h1>Money</h1><button class="btn sm primary" data-act="quick-add" data-v="out">${icon('plus', 15)} Add record</button></div>
   <div class="quick-add-row" role="group" aria-label="Add a record">
     <button class="chip sm" data-act="quick-add" data-v="out">${icon('minus', 14)}Spent</button>
     <button class="chip sm" data-act="quick-add" data-v="in">${icon('plus', 14)}Received</button>
     <button class="chip sm" data-act="quick-add" data-v="save">${icon('bank', 14)}Saved</button>
     <button class="chip sm" data-act="quick-add" data-v="loan">${icon('card', 14)}Loan payment</button>
-  </div>
+  </div>`}
   <div class="card money-hero">
     <div class="row between"><div class="small muted">${icon('wallet', 15)} Money you have</div>
       <button class="btn sm ghost" data-act="set-balance">${icon('pen', 14)} ${b.set ? 'Update' : 'Set balance'}</button></div>
@@ -553,7 +615,7 @@ function viewMoney() {
     <div class="money-net"><span class="small muted">Net worth</span><strong>${cur(b.net)}</strong></div>
   </div>
 
-  ${balanceCard(k)}
+  ${sm ? addSec : balanceCard(k)}
 
   <div class="card">
     <div class="row between"><div><div class="small muted">Spent in ${dt.toLocaleDateString(getLocale(), { month: 'long' })}</div><div class="big-num">${cur(out)}</div></div>
@@ -565,13 +627,13 @@ function viewMoney() {
     </div>
   </div>
 
-  <div class="sec"><h2>⚠️ Avoid</h2><span class="muted small">${leaks.length ? `${leaks.length} from your records` : 'looking good'}</span></div>
+  ${sm && !leaks.length ? '' : `<div class="sec"><h2>⚠️ Avoid</h2><span class="muted small">${leaks.length ? `${leaks.length} from your records` : 'looking good'}</span></div>
   <div class="card avoid-card">
     ${leaks.length ? leaks.map((x) => `<div class="leak sev-${x.sev}"><span class="leak-ic" aria-hidden="true">${ico(x.ic, 18)}</span><span class="small">${x.t}</span></div>`).join('')
       : `<div class="small muted">No money leaks found in your records this month. Keep logging — Light will warn you when something starts draining your money.</div>`}
     <details class="traps"><summary class="small"><strong>Common money traps</strong></summary>
       ${MONEY_TRAPS.map(([ic, t]) => `<div class="leak"><span class="leak-ic" aria-hidden="true">${ico(ic, 18)}</span><span class="small">${t}</span></div>`).join('')}</details>
-  </div>
+  </div>`}
 
   <div class="card">
     <div class="row between"><div><div class="small muted">🏦 ${esc(st.savingsName || 'Savings')}</div><div class="big-num" style="font-size:1.4rem">${cur(sv)}${sg ? ` <span class="small muted">of ${cur(sg)}</span>` : ''}</div></div>
@@ -579,8 +641,7 @@ function viewMoney() {
     ${saved ? `<div class="tiny muted" style="margin-top:8px">${cur(saved)} saved this month</div>` : ''}
   </div>
 
-  <div class="sec" id="money-add"><h2>➕ Add</h2></div>
-  ${addTxForm(k)}
+  ${sm ? '' : addSec}
 
   <div class="sec"><h2>🤝 Loans</h2><span class="muted small">${active.length ? `${active.length} active` : ''}</span></div>
   <div class="card">${active.length ? active.map(loanCard).join('') : '<div class="small muted">No active loans. Record money you borrowed or lent under Add → Loans, and track every payment until it’s paid off.</div>'}
@@ -589,7 +650,7 @@ function viewMoney() {
   <div class="sec"><h2>📊 Where it goes</h2></div>
   <div class="card">${cats.length ? cats.map(([c, v]) => { const ci = catInfo(c); return `<div class="bar-row"><span class="small bar-lbl">${ico(ci[1], 16)} ${ci[2]}</span><span class="bar"><i style="width:${(v / maxCat) * 100}%;background:${BAD_CATS.includes(c) ? 'var(--bad)' : 'var(--amber)'}"></i></span><span class="small bar-val">${cur(v)}</span></div>`; }).join('') : '<div class="empty">No spending logged this month yet.</div>'}</div>
 
-  <div class="card"><div class="small muted" style="margin-bottom:8px">Daily spending — last 14 days (line = daily budget)</div>${barChart(days14, { color: 'var(--amber)', target: st.budget / 30, fmt: (v) => cur(Math.round(v)), label: 'Daily spending, last 14 days' })}</div>
+  ${sm ? '' : `<div class="card"><div class="small muted" style="margin-bottom:8px">Daily spending — last 14 days (line = daily budget)</div>${barChart(days14, { color: 'var(--amber)', target: st.budget / 30, fmt: (v) => cur(Math.round(v)), label: 'Daily spending, last 14 days' })}</div>`}
 
   <div class="sec"><h2>🧾 Records</h2><span class="muted small">tap one to edit</span></div>
   <div class="card">
@@ -598,8 +659,8 @@ function viewMoney() {
       <button class="icon-btn xs" data-act="m-month" data-v="1" aria-label="Next month" ${mk >= k.slice(0, 7) ? 'disabled' : ''}>${icon('chevronUp', 16, 'rot-r')}</button></div>
     ${list.length ? list.map(txRow).join('') : '<div class="empty">Nothing yet. Every entry makes you more aware.</div>'}</div>
 
-  <div class="sec"><h2>💡 Money wisdom</h2></div>
-  <div class="card">${esc(daily(C.money))}</div>`;
+  ${sm ? '' : `<div class="sec"><h2>💡 Money wisdom</h2></div>
+  <div class="card">${esc(daily(C.money))}</div>`}`;
 }
 
 function addTxForm(k) {
@@ -903,7 +964,7 @@ function hbCard(h, k) {
     </div>
     ${miss ? `<div class="hb-warn small">${icon('alert', 15)} <span class="grow">${miss === 'twice' ? 'Missed twice in a row. Start again today, even a small version counts.' : `Missed ${lastDueBefore(h) === addDays(k, -1) ? 'yesterday' : fmtDate(lastDueBefore(h), { weekday: 'long' })}. Do it today so you never miss two in a row.`}${h.mini && due ? `<button class="btn sm hb-mini-btn" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} Two-minute version: ${esc(h.mini)}</button>` : ''}</span></div>` : ''}
     ${!miss && !done && due && h.mini ? `<button class="hb-mini small" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} <span class="grow">Short on time? Do the two-minute version: <strong>${esc(h.mini)}</strong></span></button>` : ''}
-    <div class="hb-meta"><span class="hb-streak ${cs ? 'on' : ''}">${icon('flame', 14)} ${streakWord(cs)}</span><span class="tiny muted">Best ${best}${rate != null ? ` · ${rate}% in 30 days` : ''}</span>${x > 1 ? `<span class="tiny muted" title="1% better each time you did it this year">${icon('trending', 12)} ${x}× better</span>` : ''}</div>
+    <div class="hb-meta"><span class="hb-streak ${cs ? 'on' : ''}">${icon('flame', 14)} ${streakWord(cs)}</span><span class="tiny muted">Best ${best}${rate != null ? ` · ${rate}% in 30 days` : ''}</span>${x > 1 && !simple() ? `<span class="tiny muted" title="1% better each time you did it this year">${icon('trending', 12)} ${x}× better</span>` : ''}</div>
     ${h.identity ? `<div class="tiny hb-id">${icon('user', 12)} <span><strong>${esc(h.identity)}</strong> · ${v30} ${v30 === 1 ? 'vote' : 'votes'} in 30 days</span></div>` : ''}
     ${hbWeekRow(h)}
   </article>`;
@@ -921,7 +982,7 @@ function viewHabits() {
     : `${n - dn} to go today`;
   return `
   <div class="row between page-head"><h1>Habits</h1><button class="btn sm primary" data-act="habit-new">${icon('plus', 15)} Add habit</button></div>
-  <p class="small muted page-sub">Tick each one when it's done. Every tick is a vote for who you're becoming. Missing once is normal; just never miss twice.</p>
+  <p class="small muted page-sub">${simple() ? 'Tick each one when it’s done. Missing once is normal; just never miss twice.' : 'Tick each one when it\'s done. Every tick is a vote for who you\'re becoming. Missing once is normal; just never miss twice.'}</p>
 
   ${list.length ? `<section class="card hb-hero" aria-label="Today's habits">
     ${ring(pct, dn === n && n ? 'var(--good)' : 'var(--accent)', 84, 8, n ? `${dn}/${n}` : '–', `${dn} of ${n} habits done today`)}
@@ -937,7 +998,7 @@ function viewHabits() {
   ${!list.length ? `<div class="card empty-state stack center"><div style="font-size:2.4rem" aria-hidden="true">🌱</div><strong>No habits yet</strong><p class="small muted">Start with one small thing you want to do every day.</p>
     <div class="row wrap" style="justify-content:center"><button class="btn primary" data-act="habit-new">Add a habit</button><button class="btn" data-act="habit-starters">Use my 2027 routine</button></div></div>` : ''}
 
-  ${list.length ? `${secH('🎯', 'Atomic Habits')}
+  ${list.length && !simple() ? `${secH('🎯', 'Atomic Habits')}
   <div class="card stack hb-atomic"><div class="quote small">${esc(atomicTip(k))}</div>
     <div class="hb-laws">${FOUR_LAWS.map((l, i) => `<div class="hb-law"><span class="hb-law-n" aria-hidden="true">${i + 1}</span><span><strong class="small">${l.t}</strong><span class="tiny muted">${l.s}</span></span></div>`).join('')}</div>
     <div class="tiny muted">Edit a habit to give it an identity, a cue (“After I…”) and a two-minute version.</div></div>
@@ -1122,7 +1183,7 @@ function viewFocus() {
       <div class="tiny muted center">${sDone}/${SHUTDOWN_STEPS.length} steps · ${sStreak} ${sStreak === 1 ? 'workday' : 'workdays'} in a row</div>`}
   </div>
 
-  ${secH('🧘', 'Embrace boredom')}
+  ${simple() ? '' : `  ${secH('🧘', 'Embrace boredom')}
   <button class="check ${bored ? 'on' : ''}" data-act="bored-tick" aria-pressed="${bored}"><span class="box" aria-hidden="true">${bored ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">I waited without reaching for my phone today</span><br><span class="tiny muted">In a line, on a ride, before a meeting. ${bStreak ? `${bStreak} ${bStreak === 1 ? 'day' : 'days'} in a row.` : 'Your focus muscle grows in those quiet minutes.'}</span></span></button>
 
   ${secH('📈', 'Your deep work', `<span class="tiny muted">goal ${st.goal} min/day</span>`)}
@@ -1130,7 +1191,7 @@ function viewFocus() {
     <div class="hero-stats" style="margin-top:10px">${stat('target', `${st.goalDays7}/7`, 'days at goal')}${stat('clock', `${st.avg7}m`, 'daily average')}${stat('timer', `${st.longest}m`, 'longest block')}${stat('trophy', `${st.totalHours}h`, 'all time')}</div></div>
   ${sess.length ? `<div class="card" style="margin-top:12px">${sess.map((x) => `<div class="quest"><div class="q-ic" aria-hidden="true">${x.full ? '✅' : '⏱️'}</div><div class="grow"><strong class="small">${esc(x.label || 'Deep work')}</strong><div class="tiny muted">${fmtDate(x.date)} · ${x.mins} min${x.ready === READY_STEPS.length ? ' · phone away' : ''}</div></div></div>`).join('')}</div>` : ''}
 
-  <div class="card stack" style="margin-top:16px"><div class="row" style="gap:10px"><span class="big" aria-hidden="true">${rule.ic}</span><div class="grow"><div class="tiny muted">Deep work idea of the day</div><strong>${rule.t}</strong></div></div><div class="small muted">${rule.s}</div></div>`;
+  <div class="card stack" style="margin-top:16px"><div class="row" style="gap:10px"><span class="big" aria-hidden="true">${rule.ic}</span><div class="grow"><div class="tiny muted">Deep work idea of the day</div><strong>${rule.t}</strong></div></div><div class="small muted">${rule.s}</div></div>`}`;
 }
 /** Book a deep work block on the schedule, like a meeting with yourself. */
 function openDeepPlan(when = 'tomorrow', startAt = '') {
@@ -2471,11 +2532,17 @@ function quickNum(key, title, step) {
     <button class="btn primary block" data-act="qn-save" data-k="${key}">Save</button>`, { label: title, onClose: render });
 }
 let installEvt = null;
+/** Settings switch for simple mode. On = every page and card; off (the default) = only the everyday essentials. */
+function moreFeaturesBtn() {
+  const on = !simple();
+  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Time, Feed, Me, Grow, levels, quests, guides and charts. Leave it off to keep Light simple. Nothing is deleted either way.</span></span></button>`;
+}
 function openSettings() {
   const st = S.settings, p = S.profile, bk = backupInfo();
   openModal(`<div class="row between"><h2>⚙️ Settings</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
     <div class="sec" style="margin-top:16px"><h2>🎨 Appearance</h2><span class="tiny muted">changes apply instantly</span></div>
     <div class="card stack">
+      ${moreFeaturesBtn()}
       <div><div class="lbl" data-i18n-skip>Language · Wika</div>${langSeg()}</div>
       <div class="seg" role="radiogroup" aria-label="Theme">${[['auto', 'contrast', 'Auto'], ['dark', 'moon', 'Dark'], ['light', 'sun', 'Light']].map(([v, ic, n]) => `<button type="button" role="radio" aria-checked="${st.theme === v}" class="${st.theme === v ? 'on' : ''}" data-act="set-theme" data-v="${v}">${icon(ic, 16)}${n}</button>`).join('')}</div>
       <div class="swatches" role="radiogroup" aria-label="Accent color">${ACCENTS.map(([v, n]) => `<button type="button" role="radio" aria-checked="${st.accent === v}" class="swatch ${st.accent === v ? 'on' : ''}" data-act="set-accent" data-v="${v}" data-accent-preview="${v}"><i aria-hidden="true"></i><span>${n}</span></button>`).join('')}</div>
@@ -2496,12 +2563,16 @@ function openSettings() {
       <div><label class="lbl" for="s-wake">Target wake time</label><input type="time" id="s-wake" value="${st.wakeTime}"></div>
       <div><label class="lbl" for="s-deep">Deep work goal (min/day)</label><input type="number" id="s-deep" value="${deepGoal()}" min="5" max="600" step="5"></div>
       <div><label class="lbl" for="s-shut">Workday shutdown time</label><input type="time" id="s-shut" value="${shutdownTime()}"></div>
+    </div>
+    <details class="set-more"><summary class="lbl">More settings</summary>
+    <div class="grid">
       <div><label class="lbl" for="s-social">Social media limit (min/day)</label><input type="number" id="s-social" value="${st.socialLimit}" min="0"></div>
       <div><label class="lbl" for="s-wu">Weight unit</label><select id="s-wu"><option ${st.weightUnit === 'kg' ? 'selected' : ''}>kg</option><option ${st.weightUnit === 'lb' ? 'selected' : ''}>lb</option></select></div>
     </div>
     <label class="lbl" for="s-am">Morning routine (one per line)</label><textarea id="s-am">${esc(st.hygAM.join('\n'))}</textarea>
     <label class="lbl" for="s-pm">Night routine (one per line)</label><textarea id="s-pm">${esc(st.hygPM.join('\n'))}</textarea>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="s-haptics" ${st.haptics ? 'checked' : ''} class="sr-only"><span class="box" aria-hidden="true"></span><span>Vibration feedback (Android)</span></label>
+    </details>
     <button class="btn primary block" style="margin-top:16px" type="submit">Save settings</button>
     </form>
     <div class="sec"><h2>🔔 Reminders</h2></div>
@@ -2577,7 +2648,12 @@ const A = {
   'open-evening': () => openWizard('evening'),
   'open-evening-y': () => openWizard('evening', addDays(today(), -1)),
   'open-weekly': () => openWizard('weekly'),
-  'water+': () => { const d = day(); d.water = (d.water || 0) + 1; persist(); buzz(); if (d.water === S.settings.waterTarget) { burst(); toast('💧 Water goal reached! +10 bonus XP'); } else toast(`💧 Glass ${d.water} of ${S.settings.waterTarget} · +5 XP`); render(); },
+  'water+': () => {
+    const d = day(); d.water = (d.water || 0) + 1; persist(); buzz();
+    const undo = () => { const d2 = day(); d2.water = Math.max(0, (d2.water || 0) - 1); persist(); render(); };
+    if (d.water === S.settings.waterTarget) { burst(); toast('💧 Water goal reached! +10 bonus XP', { undo }); } else toast(`💧 Glass ${d.water} of ${S.settings.waterTarget} · +5 XP`, { undo });
+    render();
+  },
   'water-': () => { const d = day(); d.water = Math.max(0, (d.water || 0) - 1); persist(); render(); },
   hyg: (el) => { const d = day(); const l = el.dataset.l, it = el.dataset.item; d[l][it] = !d[l][it]; persist(); buzz(); if (d[l][it] && hygRatio(d, l) === 1) addCelebrate(el, l === 'hygAM' ? '🪥 Morning routine complete!' : '🌙 Night routine complete!'); render(); },
   hygtab: (el) => { UI.hyg = el.dataset.v; render(); },
@@ -2639,6 +2715,7 @@ const A = {
     setTimeout(() => { if (!updReady) toast('You have the latest version ✓'); }, 6000);
   },
   'set-lang': (el) => { if ((S.settings.lang || 'en') === el.dataset.v) return; S.settings.lang = el.dataset.v; save(); location.reload(); },
+  'set-simple': (el) => { S.settings.simple = !simple(); save(); el.outerHTML = moreFeaturesBtn(); render(); buzz(); toast(simple() ? 'Simple mode on. Extras are tucked away.' : 'All features are back.'); },
   'set-theme': (el) => { S.settings.theme = el.dataset.v; save(); applyTheme(); markRadio('set-theme', el); },
   'set-accent': (el) => { S.settings.accent = el.dataset.v; save(); applyTheme(); markRadio('set-accent', el); buzz(); },
   'start-workout': (el) => openWorkout(el.dataset.w),

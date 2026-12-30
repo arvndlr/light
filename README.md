@@ -55,9 +55,15 @@ Data lives in the browser on each device. Your laptop and phone do **not** sync 
 
 Settings → **Language · Wika** (also on the welcome screen): English or **Tagalog (Taglish)**. The whole interface switches, including dates in Filipino, coaching tips and insights. Feed cards, stories, exercise how-tos and health articles are still in English for now; they can be translated in batches by adding entries to `js/i18n-tl.js`.
 
+## Simple mode
+
+Light opens in **simple mode**: only what you use every day shows, with more room and fewer boxes. **Today** is the one place for your day: **Next up**, the **voice log**, a quick row (**Water**, **Spend**, **Move**, **Urge**), today's **habits**, your next **focus** block, your **goals** and top priorities, and the two check-ins. **Habits**, **Focus** and **Money** keep their main tools and drop the extra charts, tips and duplicate buttons. **Calendar** stays under **More**.
+
+Settings → Appearance → **Show more features** brings back everything else: Time, Feed, Me and Grow, the level/XP orb, daily quests, today's guide, hygiene, freedom streaks, recommendations, the floating Urge button, and the extra charts. Nothing is ever deleted either way: every record stays on the device, and the setting only changes what is shown.
+
 ## Getting around
 
-On a phone the bottom bar keeps the four tabs you use every day: **Today**, **Habits**, **Focus** and **Money**. Tap **More** for **Time**, **Feed**, **Me**, **Grow** and Settings. On a laptop the side rail has room, so it shows every tab.
+On a phone the bottom bar keeps the four tabs you use every day: **Today**, **Habits**, **Focus** and **Money**. Tap **More** for **Calendar** and Settings (plus **Time**, **Feed**, **Me** and **Grow** when **Show more features** is on). On a laptop the side rail has room, so it shows every page you have turned on.
 
 ## Look & feel
 

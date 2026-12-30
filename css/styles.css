@@ -1490,3 +1490,22 @@ details.card code { word-break: break-all; }
 .cal-dayhead .icon-btn[disabled] { opacity: .3; }
 .cal-sheet-t { padding-left: 10px; border-left: 4px solid var(--ev); }
 .gc-clash-card { display: flex; gap: 8px; align-items: flex-start; color: var(--text); background: color-mix(in srgb, var(--amber) 12%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }
+
+/* ---------- Simple mode (the default): calmer, lighter, more room to breathe ---------- */
+body.simple { background: var(--bg); }
+body.simple .card { box-shadow: none; border-color: transparent; }
+body.simple button.card:hover { border-color: var(--line); }
+body.simple .sec { margin: 34px 2px 12px; }
+body.simple .sec h2 { font-size: .95rem; font-weight: 700; color: var(--muted); }
+body.simple .card + .card, body.simple .card + .grid, body.simple .grid + .card { margin-top: 14px; }
+body.simple .next-up::after { animation: none; display: none; }
+body.simple .today-head { margin-bottom: 18px; }
+body.simple .voice-card { margin-top: 14px; }
+body.simple .quick.q4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 22px; gap: 8px; }
+body.simple .checkins { margin-top: 28px; }
+body.simple .quest { border-bottom-color: transparent; }
+body.simple .tx { border-bottom-color: var(--line); }
+.next-up.calm { cursor: default; }
+.more-hint { margin: 14px 2px 0; }
+.set-more { margin-top: 16px; }
+.set-more > summary { cursor: pointer; }
