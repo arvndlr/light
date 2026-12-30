@@ -24,3 +24,23 @@ test('unknown pages are neither main nor More', () => {
   assert.equal(isTab('stats'), false);
   assert.equal(inMore('nope'), false);
 });
+
+test('simple mode keeps the essentials and only tucks the extras away', async () => {
+  const { EXTRA_TABS, shownTabs, moreTabs } = await import('../js/nav.js');
+  const simple = shownTabs(true).map(([id]) => id);
+  for (const id of [...MAIN_TABS, 'calendar']) assert.ok(simple.includes(id), `${id} stays in simple mode`);
+  for (const id of EXTRA_TABS) assert.ok(!simple.includes(id), `${id} is tucked away`);
+  assert.deepEqual(shownTabs(false), TABS, 'more features shows every page');
+  assert.deepEqual(moreTabs(true).map(([id]) => id), ['calendar']);
+  assert.deepEqual(moreTabs(false), MORE_TABS);
+});
+
+test('simple mode is on by default and keeps every stored setting', async () => {
+  const { DEFAULTS, migrate } = await import('../js/store.js');
+  assert.equal(DEFAULTS().settings.simple, true);
+  const old = migrate({ v: 3, profile: { name: 'A', goals: [] }, settings: { budget: 9000, theme: 'light' }, tx: [{ id: 'x', date: '2026-12-01', type: 'out', amount: 5, cat: 'food' }] });
+  assert.equal(old.settings.simple, true, 'existing users get simple mode');
+  assert.equal(old.settings.budget, 9000);
+  assert.equal(old.tx.length, 1, 'records are kept');
+  assert.equal(migrate({ settings: { simple: false } }).settings.simple, false, 'more features stays on once chosen');
+});
