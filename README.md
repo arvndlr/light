@@ -57,13 +57,13 @@ Settings → **Language · Wika** (also on the welcome screen): English or **Tag
 
 ## Simple mode
 
-Light opens in **simple mode**: only what you use every day shows, with more room and fewer boxes. **Today** is the one place for your day: **Next up**, the **voice log**, a quick row (**Water**, **Spend**, **Move**, **Urge**), today's **habits**, your next **focus** block, your **goals** and top priorities, and the two check-ins. **Habits**, **Focus** and **Money** keep their main tools and drop the extra charts, tips and duplicate buttons. **Calendar** stays under **More**.
+Light opens in **simple mode**: only what you use every day shows, with more room and fewer boxes. **Today** is the one place for your day: **Next up**, the **voice log**, a quick row (**Water**, **Spend**, **Move**, **Urge**), today's **habits**, your next **focus** block, your **goals** and top priorities, and the two check-ins. **Habits**, **Focus** and **Money** keep their main tools and drop the extra charts, tips and duplicate buttons. Every other page (**Time**, **Calendar**, **Feed**, **Me**, **Grow**) stays under **More**.
 
-Settings → Appearance → **Show more features** brings back everything else: Time, Feed, Me and Grow, the level/XP orb, daily quests, today's guide, hygiene, freedom streaks, recommendations, the floating Urge button, and the extra charts. Nothing is ever deleted either way: every record stays on the device, and the setting only changes what is shown.
+Settings → Appearance → **Show more features** brings back everything else: the level/XP orb, daily quests, today's guide, hygiene, freedom streaks, recommendations, the floating Urge button, and the extra charts. Nothing is ever deleted either way: every record stays on the device, and the setting only changes what is shown.
 
 ## Getting around
 
-On a phone the bottom bar keeps the four tabs you use every day: **Today**, **Habits**, **Focus** and **Money**. Tap **More** for **Calendar** and Settings (plus **Time**, **Feed**, **Me** and **Grow** when **Show more features** is on). On a laptop the side rail has room, so it shows every page you have turned on.
+On a phone the bottom bar keeps the four tabs you use every day: **Today**, **Habits**, **Focus** and **Money**. Tap **More** for **Time**, **Calendar**, **Feed**, **Me**, **Grow** and Settings. On a laptop the side rail has room, so it shows every page you have turned on.
 
 ## Look & feel
 

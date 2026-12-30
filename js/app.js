@@ -40,7 +40,7 @@ import {
 } from './gcal.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.18.0';
+const APP_VERSION = '3.18.1';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -201,7 +201,6 @@ function openMoreTabs() {
     <span class="mt-ic">${icon(ic, 22)}</span><strong>${n}</strong><span class="tiny muted">${MORE_INFO[id]}</span></button>`;
   openModal(`<div class="row between"><h2 data-i18n-skip>${moreLabel()}</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
     <div class="more-grid">${moreTabs(simple()).map(tile).join('')}</div>
-    ${simple() ? `<p class="tiny muted more-hint">Time, Feed, Me and Grow are tucked away to keep Light simple. Your data there is safe. Turn on “Show more features” in Settings to bring them back.</p>` : ''}
     <button class="btn ghost more-settings" data-act="settings">${icon('settings', 16)}Settings</button>`, { label: 'More pages' });
 }
 
@@ -2535,7 +2534,7 @@ let installEvt = null;
 /** Settings switch for simple mode. On = every page and card; off (the default) = only the everyday essentials. */
 function moreFeaturesBtn() {
   const on = !simple();
-  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Time, Feed, Me, Grow, levels, quests, guides and charts. Leave it off to keep Light simple. Nothing is deleted either way.</span></span></button>`;
+  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Levels, quests, guides, extra cards and charts. Leave it off to keep Light simple. Nothing is deleted either way.</span></span></button>`;
 }
 function openSettings() {
   const st = S.settings, p = S.profile, bk = backupInfo();

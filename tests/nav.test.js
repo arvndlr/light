@@ -25,13 +25,13 @@ test('unknown pages are neither main nor More', () => {
   assert.equal(inMore('nope'), false);
 });
 
-test('simple mode keeps the essentials and only tucks the extras away', async () => {
+test('simple mode keeps every page reachable', async () => {
   const { EXTRA_TABS, shownTabs, moreTabs } = await import('../js/nav.js');
   const simple = shownTabs(true).map(([id]) => id);
-  for (const id of [...MAIN_TABS, 'calendar']) assert.ok(simple.includes(id), `${id} stays in simple mode`);
+  for (const id of TABS.map(([t]) => t)) assert.ok(simple.includes(id), `${id} stays in simple mode`);
   for (const id of EXTRA_TABS) assert.ok(!simple.includes(id), `${id} is tucked away`);
   assert.deepEqual(shownTabs(false), TABS, 'more features shows every page');
-  assert.deepEqual(moreTabs(true).map(([id]) => id), ['calendar']);
+  assert.deepEqual(moreTabs(true), MORE_TABS, 'every page stays under More');
   assert.deepEqual(moreTabs(false), MORE_TABS);
 });
 
