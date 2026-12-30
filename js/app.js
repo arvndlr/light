@@ -33,9 +33,13 @@ import {
   deepBlocksOn, nextDeepBlock, planDeepBlock, toggleShutStep, shutStepsDone, shutdownDone, completeShutdown, reopenShutdown, setTomorrowPlan,
   tomorrowPlan, planForToday, shutdownStreak, toggleBored, boredOn, boredStreak, deepDay,
 } from './deep.js';
+import {
+  DAYS_AHEAD, connected, clientId, validClientId, inAndroidShell, hasToken, preload, connect, sync as gcalFetch, pushBlock, disconnect as gcalDisconnect,
+  agenda, eventsOn, eventForBlock, clashes, errorText,
+} from './gcal.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.15.0';
+const APP_VERSION = '3.16.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -169,7 +173,7 @@ function render({ full = false } = {}) {
       + `<button class="nav-btn nav-more ${moreOn ? 'on' : ''}" data-act="more-tabs" aria-haspopup="dialog" ${moreOn ? 'aria-current="page"' : ''}><span class="ic">${icon('grid', 22)}</span><span data-i18n-skip>${moreLabel()}</span></button>`;
     document.body.classList.toggle('feed-mode', UI.tab === 'feed');
     if (UI.tab === 'feed' && !full && $('#feed-stage')) return;
-    view.innerHTML = iconize(({ today: viewToday, habits: viewHabits, focus: viewFocus, money: viewMoney, time: viewTime, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
+    view.innerHTML = iconize(({ today: viewToday, habits: viewHabits, focus: viewFocus, money: viewMoney, time: viewTime, calendar: viewCalendar, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
     if (UI.tab === 'feed') feedInit();
     animateFigures();
     // Year calendars open on this week (today sits at the right edge), so you don't have to swipe to find it.
@@ -981,10 +985,12 @@ function viewFocus() {
   const shutOn = isShutdownDay(k), shut = shutdownDone(k), sDone = shutStepsDone(k), sStreak = shutdownStreak(k), dd = S.deep?.days?.[k] || {};
   const bored = boredOn(k), bStreak = boredStreak(k);
   const tmrBlocks = deepBlocksOn(addDays(k, 1));
+  const gOn = connected(), tmrEvents = gOn ? eventsOn(addDays(k, 1)).filter((e) => !e.light) : [];
   const stat = (ic, v, l) => `<div class="hstat"><span class="hstat-ic">${icon(ic, 16)}</span><strong>${v}</strong><span>${l}</span></div>`;
   const blockRow = (b) => {
     const s = minutesOf(b.start), live = nowMin >= s && nowMin < s + blockMins(b), past = nowMin >= s + blockMins(b);
-    return `<div class="quest ${past ? 'done' : ''}"><div class="q-ic" aria-hidden="true">🎯</div><div class="grow"><strong class="small q-t">${esc(b.title || 'Deep work')}</strong><div class="tiny muted">${fmtClock(s)} · ${fmtHM(blockMins(b))}${live ? ' · now' : ''}</div></div>${!past && !S.timer ? `<button class="btn sm ${live ? 'primary' : ''}" data-act="deep-block-start" data-id="${b.id}">Start</button>` : ''}</div>`;
+    const onG = gOn && eventForBlock(b), cl = gOn && !past ? clashes(b, k) : [];
+    return `<div class="quest ${past ? 'done' : ''}"><div class="q-ic" aria-hidden="true">🎯</div><div class="grow"><strong class="small q-t">${esc(b.title || 'Deep work')}</strong><div class="tiny muted">${fmtClock(s)} · ${fmtHM(blockMins(b))}${live ? ' · now' : ''}${onG ? ' · on Google Calendar' : ''}</div>${cl.length ? `<div class="tiny gc-clash">Overlaps ${esc(cl[0].t)}${cl.length > 1 ? ` and ${cl.length - 1} more` : ''}</div>` : ''}</div>${gOn && !onG && !past ? `<button class="icon-btn" data-act="gcal-push" data-id="${b.id}" aria-label="Add to Google Calendar" title="Add to Google Calendar">${icon('calendar', 17)}</button>` : ''}${!past && !S.timer ? `<button class="btn sm ${live ? 'primary' : ''}" data-act="deep-block-start" data-id="${b.id}">Start</button>` : ''}</div>`;
   };
   return `
   <div class="row between page-head"><h1>Focus</h1><button class="btn sm primary" data-act="focus">${icon('timer', 15)} Start</button></div>
@@ -1001,7 +1007,7 @@ function viewFocus() {
 
   ${S.timer ? focusCardHTML() : planned ? `<button class="card next-up" data-act="focus"><span class="nu-ic" aria-hidden="true">🎯</span><span class="grow"><span class="nu-kick">You planned this yesterday</span><strong class="nu-t">${esc(planned)}</strong><span class="nu-s">Start a ${DEFAULT_DURATION}-minute deep work block on it</span></span><span class="nu-cta">Start ${icon('arrowRight', 15)}</span></button>` : focusCardHTML()}
 
-  ${secH('🗓️', 'Deep work on your calendar', `<button class="btn sm ghost" data-act="deep-plan" data-v="today">${icon('plus', 14)} Book time</button>`)}
+  ${secH('🗓️', 'Deep work on your calendar', `<span class="row" style="gap:6px"><button class="btn sm ghost" data-act="tab" data-tab="calendar">${icon('calendar', 14)} ${gOn ? 'Calendar' : 'Google Calendar'}</button><button class="btn sm ghost" data-act="deep-plan" data-v="today">${icon('plus', 14)} Book time</button></span>`)}
   <div class="card">${blocks.length ? blocks.map(blockRow).join('') : `<div class="small muted">No deep work booked today. Book it like a meeting with yourself, and keep it.</div>`}
     ${nb && !S.timer && minutesOf(nb.start) > nowMin ? `<div class="tiny muted" style="margin-top:8px">Next block at ${fmtClock(minutesOf(nb.start))}.</div>` : ''}</div>
 
@@ -1013,6 +1019,7 @@ function viewFocus() {
       <div>${SHUTDOWN_STEPS.map((x) => { const on = !!dd.shut?.[x.id]; return `<button class="check ${on ? 'on' : ''}" data-act="shut-step" data-v="${x.id}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">${x.t}</span><br><span class="tiny muted">${x.s}</span></span></button>`; }).join('')}</div>
       <div><label class="lbl" for="sd-plan">Tomorrow’s deep work</label><input type="text" id="sd-plan" value="${esc(tomorrowPlan(k))}" maxlength="100" placeholder="e.g. Finish the login page for the capstone"></div>
       ${tmrBlocks.length ? `<div class="tiny muted">Booked for tomorrow: ${tmrBlocks.map((b) => `${fmtClock(minutesOf(b.start))} ${esc(b.title || 'Deep work')}`).join(', ')}</div>` : `<button class="btn sm" data-act="deep-plan" data-v="tomorrow">${icon('calendar', 14)} Book tomorrow’s deep work block</button>`}
+      ${gOn ? `<button class="tiny muted gc-link" data-act="tab" data-tab="calendar">${icon('calendar', 12)} Tomorrow on Google Calendar: ${tmrEvents.length ? `${tmrEvents.length} ${tmrEvents.length === 1 ? 'event' : 'events'}, first ${tmrEvents[0].allDay ? 'all day' : `at ${fmtClock(tmrEvents[0].s)}`}` : 'nothing yet'}${S.gcal?.at ? ` (synced ${agoText(S.gcal.at)})` : ''}</button>` : ''}
       <button class="btn primary block" data-act="shut-done">Shutdown complete</button>
       <div class="tiny muted center">${sDone}/${SHUTDOWN_STEPS.length} steps · ${sStreak} ${sStreak === 1 ? 'workday' : 'workdays'} in a row</div>`}
   </div>
@@ -1038,7 +1045,97 @@ function openDeepPlan(when = 'tomorrow') {
     <label class="lbl" for="dp-start">Start</label><input type="time" id="dp-start" value="${def}">
     <div class="lbl">Length</div>
     <div class="seg" role="radiogroup" aria-label="Length">${DURATIONS.map((m) => `<button type="button" role="radio" aria-checked="${m === DEFAULT_DURATION}" class="${m === DEFAULT_DURATION ? 'on' : ''}" data-act="dp-len" data-v="${m}">${m} min</button>`).join('')}</div>
+    ${connected() ? `<label class="check" style="margin-top:12px"><input type="checkbox" id="dp-gcal" class="sr-only" ${S.gcal.auto !== false ? 'checked' : ''}><span class="box" aria-hidden="true"></span><span>Also add it to my Google Calendar</span></label>` : ''}
     <button class="btn primary block" style="margin-top:16px" type="submit">Book it</button></form>`, { label: 'Book deep work' });
+  if (connected()) preload();
+}
+
+// ----- Calendar: your Google Calendar next to Light's deep work (logic and sign-in in gcal.js) -----
+// Signed out, this page makes no network request. Connected, it shows a copy of the next 14 days that also works offline.
+let gBusy = false, gPushing = false, gAutoAt = 0;
+const agoText = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+const GC_STEPS = [
+  'In Google Cloud Console, create a project (any name, e.g. “Light”).',
+  'Turn on the Google Calendar API for it (APIs & Services → Library).',
+  'Set up the OAuth consent screen: External, app name Light, your email, and add yourself as a test user.',
+  'Create an OAuth client ID of type “Web application”, with this page’s address as an authorized JavaScript origin (below).',
+  'Copy the client ID (it ends in .apps.googleusercontent.com) and paste it here.',
+];
+async function gcalConnect() {
+  if (gBusy) return;
+  gBusy = true; render();
+  try { await connect(); await gcalFetch(); persist(); buzz(); toast(`📅 Google Calendar connected${S.gcal.email ? ` · ${esc(S.gcal.email)}` : ''}`); }
+  catch (e) { toast(`⚠️ ${errorText(e)}`, { ms: 6000 }); }
+  finally { gBusy = false; render(); }
+}
+async function gcalRefresh({ quiet = false } = {}) {
+  if (gBusy) return;
+  if (!hasToken() && quiet) return;
+  gBusy = true; if (!quiet) render();
+  try { await connect(); await gcalFetch(); persist(); if (!quiet) toast('📅 Calendar up to date'); }
+  catch (e) { if (!quiet) toast(`⚠️ ${errorText(e)}`, { ms: 6000 }); }
+  finally { gBusy = false; if (UI.tab === 'calendar' || UI.tab === 'focus') render(); }
+}
+/** Put a booked deep work block on Google Calendar. Asks Google for permission to add events the first time. */
+async function gcalPush(b, okMsg = '📅 Added to your Google Calendar') {
+  if (gPushing) return;
+  gPushing = true;
+  try { await connect({ write: true }); await pushBlock(b); persist(); toast(okMsg); }
+  catch (e) { save(); toast(`⚠️ Booked in Light, but not on Google Calendar yet. ${errorText(e)}`, { ms: 7000 }); }
+  finally { gPushing = false; render(); }
+}
+function gcalRow(it) {
+  const time = it.allDay ? 'All day' : it.cont ? `until ${fmtClock(it.e)}` : it.e > it.s ? `${fmtClock(it.s)} – ${fmtClock(it.e)}` : fmtClock(it.s);
+  if (it.kind === 'light') {
+    return `<div class="quest gc-row"><div class="q-ic" aria-hidden="true">🎯</div><div class="grow"><strong class="small">${esc(it.b.title || 'Deep work')}</strong>
+      <div class="tiny muted">${time} · in Light only</div>${it.clash.length ? `<div class="tiny gc-clash">Overlaps ${esc(it.clash[0].t)}${it.clash.length > 1 ? ` and ${it.clash.length - 1} more` : ''}</div>` : ''}</div>
+      <button class="btn sm" data-act="gcal-push" data-id="${it.b.id}" ${gPushing ? 'disabled' : ''}>${icon('plus', 14)} Add to Google</button></div>`;
+  }
+  const body = `<div class="q-ic" aria-hidden="true">${it.light ? '🎯' : icon('calendar', 18)}</div><div class="grow"><strong class="small">${esc(it.t)}</strong>
+    <div class="tiny muted">${time}${it.loc ? ` · ${esc(it.loc)}` : ''}</div></div>${it.light ? '<span class="pill gold">Deep work</span>' : ''}`;
+  return it.link ? `<a class="quest gc-row" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(it.t)}, ${esc(time)}, open in Google Calendar">${body}</a>` : `<div class="quest gc-row">${body}</div>`;
+}
+function viewCalendar() {
+  const g = S.gcal || {}, on = connected(), online = navigator.onLine !== false, id = clientId(), k = today();
+  const head = (right = '') => `<div class="row between page-head"><h1>Calendar</h1>${right}</div>
+    <p class="small muted page-sub">Your Google Calendar for the next ${DAYS_AHEAD} days, side by side with the deep work you book in Light.</p>`;
+  if (inAndroidShell() && !on) {
+    return `${head()}<section class="card stack"><h2>${icon('calendar', 18)} Open Light in Chrome to connect</h2>
+      <p class="small muted">Google doesn’t allow its sign-in inside apps like the Light Android app. Open <strong>arvndlr.github.io/light</strong> in Chrome (or install it from there with ⋮ → Install app), and connect Google Calendar on this page.</p>
+      <p class="tiny muted">The Android app keeps its own data, so the calendar shows where you connected it.</p></section>`;
+  }
+  if (!on) {
+    preload();
+    const setup = `<details class="card stack" ${id ? '' : 'open'}><summary><strong>${id ? 'Change the Google client ID' : 'One-time setup (about 10 minutes)'}</strong></summary>
+      <p class="small muted">Light has no server, so you make your own free Google sign-in key once. Light never sees your password.</p>
+      <ol class="small gc-steps">${GC_STEPS.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+      <div class="tiny muted">Authorized JavaScript origin for this copy of Light: <code data-i18n-skip>${esc(location.origin)}</code></div>
+      <div class="tiny muted">Full steps: README → Google Calendar, at github.com/arvndlr/light.</div>
+      <form data-form="gcal-client" novalidate><label class="lbl" for="gc-client">Google client ID</label>
+        <input type="text" id="gc-client" value="${esc(S.settings.gcalClientId || '')}" placeholder="1234567890-abc.apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200">
+        <button class="btn block" style="margin-top:10px" type="submit">Save client ID</button></form></details>`;
+    return `${head()}
+    <section class="card stack"><h2>${icon('calendar', 18)} Connect Google Calendar</h2>
+      <p class="small muted">See your meetings and classes next to your deep work, spot clashes before you book, and put deep work blocks on your Google Calendar with one tap.</p>
+      <ul class="small gc-steps"><li>Light reads events on calendars you own.</li><li>It asks to add events only the first time you send a deep work block to Google.</li><li>Your sign-in stays in this browser. No other server is involved, and Light keeps working offline.</li></ul>
+      ${id ? `<button class="btn primary block" data-act="gcal-connect" ${gBusy || !online ? 'disabled' : ''}>${gBusy ? 'Connecting…' : 'Connect Google Calendar'}</button>${online ? '' : '<div class="tiny muted center">You’re offline. Connect to the internet first.</div>'}` : '<div class="tiny muted">Do the one-time setup below first.</div>'}
+    </section>${setup}`;
+  }
+  // Quietly refresh a stale copy while the sign-in is still good (at most once every 5 minutes, even if it fails).
+  if (online && hasToken() && !gBusy && Date.now() - gAutoAt > 5 * 6e4 && (!g.at || Date.now() - g.at > 5 * 6e4)) { gAutoAt = Date.now(); setTimeout(() => gcalRefresh({ quiet: true }), 0); }
+  else preload();
+  const days = agenda(k, DAYS_AHEAD);
+  const status = !online ? `You’re offline. Showing what was synced ${g.at ? agoText(g.at) : 'earlier'}.` : gBusy ? 'Syncing…' : g.at ? `Synced ${agoText(g.at)}` : 'Not synced yet';
+  return `${head(`<button class="btn sm" data-act="gcal-refresh" ${gBusy || !online ? 'disabled' : ''}>${icon('refresh', 15)} Refresh</button>`)}
+  <section class="card stack">
+    <div class="row" style="gap:10px"><span class="big" aria-hidden="true">📅</span><div class="grow"><strong class="small" data-i18n-skip>${esc(g.email || 'Google Calendar')}</strong><div class="tiny muted">${status}</div></div>
+      <button class="btn sm ghost" data-act="gcal-disconnect">Disconnect</button></div>
+    <button class="check ${g.auto !== false ? 'on' : ''}" data-act="gcal-auto" aria-pressed="${g.auto !== false}"><span class="box" aria-hidden="true">${g.auto !== false ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Add deep work I book to Google Calendar</span><br><span class="tiny muted">You can still untick it each time you book.</span></span></button>
+    <button class="btn block" data-act="deep-plan" data-v="today">${icon('plus', 14)} Book deep work</button>
+  </section>
+  ${days.length ? days.map((d) => `${secH('', dayName(d.k, k), [k, addDays(k, 1)].includes(d.k) ? `<span class="tiny muted">${fmtDate(d.k)}</span>` : '')}<div class="card">${d.items.map(gcalRow).join('')}</div>`).join('')
+    : `<div class="card small muted" style="margin-top:16px">Nothing on your calendar for the next ${DAYS_AHEAD} days. A good time to book some deep work.</div>`}
+  <p class="tiny muted center" style="margin-top:16px">Shows your main Google calendar. Tap an event to open it in Google Calendar.</p>`;
 }
 
 // ----- Feed: immersive, personalized "For You" reels (algorithm in feed.js) -----
@@ -2229,6 +2326,7 @@ function openSettings() {
     <div class="card small stack">
       <div class="muted">Add daily check-in reminders (${st.wakeTime} + 15 min and ${st.bedTime} − 1 h) and a Sunday weekly review to your phone's calendar. Works with Google Calendar, Apple Calendar and Outlook.</div>
       <button class="btn block" data-act="ics">📅 Add reminders to my calendar</button>
+      <button class="btn block" data-act="tab" data-tab="calendar">🗓️ Google Calendar sync${connected() ? ' (connected)' : ''}</button>
       ${'Notification' in window && Notification.permission !== 'granted' ? '<button class="btn block" data-act="notif">🔔 Allow focus-timer notifications</button>' : ''}
     </div>
     <div class="sec"><h2>📱 Install & backup</h2></div>
@@ -2285,6 +2383,14 @@ const A = {
   'fo-ready': (el) => { UI.foReady[el.dataset.v] = !UI.foReady[el.dataset.v]; const r = READY_STEPS.find((x) => x.id === el.dataset.v); if (r) el.outerHTML = readyBtn(r); buzz(8); },
   'deep-block-start': (el) => { const b = deepBlocksOn().find((x) => x.id === el.dataset.id); if (!b) return; openFocus(b.title, blockMins(b)); },
   'deep-plan': (el) => openDeepPlan(el.dataset.v || 'tomorrow'),
+  'gcal-connect': () => gcalConnect(),
+  'gcal-refresh': () => gcalRefresh(),
+  'gcal-push': (el) => { const b = (S.schedule || []).find((x) => x.id === el.dataset.id); if (b) gcalPush(b); },
+  'gcal-auto': () => { S.gcal.auto = S.gcal.auto === false; persist(); render(); },
+  'gcal-disconnect': () => {
+    if (!confirm('Disconnect Google Calendar? Light forgets the calendar copy on this device. Your Google Calendar itself stays as it is.')) return;
+    gcalDisconnect(); persist(); render(); toast('Google Calendar disconnected');
+  },
   'dp-day': (el) => markRadio('dp-day', el),
   'dp-len': (el) => markRadio('dp-len', el),
   'shut-step': (el) => { toggleShutStep(el.dataset.v); persist(); buzz(8); render(); },
@@ -2639,17 +2745,27 @@ function addLoanRecord(amt, date) {
   render();
 }
 const FORMS = {
+  'gcal-client': () => {
+    const v = $('#gc-client').value.trim();
+    if (v && !validClientId(v)) { toast('Enter a client ID that ends in .apps.googleusercontent.com'); $('#gc-client').focus(); return; }
+    S.settings.gcalClientId = v;
+    persist(); render(); toast(v ? 'Client ID saved ✓' : 'Client ID removed');
+    if (v) preload();
+  },
   deepblock: () => {
     const start = $('#dp-start').value;
     if (!start) { toast('Set a start time'); $('#dp-start').focus(); return; }
     const date = $('[data-act="dp-day"].on')?.dataset.v === 'today' ? today() : addDays(today(), 1);
     const mins = +($('[data-act="dp-len"].on')?.dataset.v || DEFAULT_DURATION);
     const title = $('#dp-title').value.trim();
-    planDeepBlock({ date, start, mins, title });
+    const toGoogle = !!$('#dp-gcal')?.checked;
+    if ($('#dp-gcal')) S.gcal.auto = toGoogle;
+    const b = planDeepBlock({ date, start, mins, title });
     if (title && date !== today()) setTomorrowPlan(title);
     if (date !== today()) { const d = deepDay(); d.shut.tomorrow = 1; }
     persist(); closeModal(); buzz(); render();
-    toast(`🗓️ Deep work booked ${date === today() ? 'today' : 'tomorrow'} at ${fmtClock(minutesOf(start))} · ${mins} min`);
+    const msg = `🗓️ Deep work booked ${date === today() ? 'today' : 'tomorrow'} at ${fmtClock(minutesOf(start))} · ${mins} min`;
+    if (toGoogle) gcalPush(b, `${msg}, and on Google Calendar`); else toast(msg);
   },
   habit: (f) => {
     const name = $('#hb-name').value.trim();
@@ -2884,6 +3000,8 @@ const onRoute = () => {
   go(r.tab, r.grow ? { grow: r.grow } : {}, { push: false });
 };
 window.addEventListener('popstate', onRoute);
+// The Calendar page says when it's showing an offline copy, so redraw it when the connection changes.
+for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (S.profile && UI.tab === 'calendar' && !modalOpen()) render(); });
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('lightnative-resume', () => {
   if (!S.profile) return;

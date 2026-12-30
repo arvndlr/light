@@ -1394,3 +1394,12 @@ body.modal-open .sos { opacity: 0; pointer-events: none; }
 #fo-ready .check + .check { margin-top: 8px; }
 .sd-card.sd-done { border-color: color-mix(in srgb, var(--good) 35%, transparent); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
 .sd-card .check .tiny { font-weight: 500; }
+
+/* Calendar (Google Calendar sync) */
+.gc-row { color: inherit; text-decoration: none; }
+a.gc-row:active { opacity: .7; }
+.gc-clash { color: var(--amber); font-weight: 650; margin-top: 2px; }
+.gc-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.gc-link { display: flex; align-items: center; gap: 6px; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+details.card > summary { cursor: pointer; }
+details.card code { word-break: break-all; }
