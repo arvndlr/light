@@ -1,8 +1,8 @@
 // Offline cache for Light. Bump VERSION when files change.
-const VERSION = 'light-v3.15.0';
+const VERSION = 'light-v3.16.0';
 const FILES = [
   './', './index.html', './css/styles.css', './js/app.js', './js/content.js', './js/core.js', './js/store.js',
-  './js/util.js', './js/charts.js', './js/feed.js', './js/content-extra.js', './js/icons.js', './js/fitness.js', './js/plan.js', './js/figures.js', './js/stories.js', './js/health.js', './js/i18n.js', './js/i18n-tl.js', './js/tech.js', './js/time.js', './js/screen.js', './js/me.js', './js/habits.js', './js/habits-seed.js', './js/deep.js', './js/nav.js',
+  './js/util.js', './js/charts.js', './js/feed.js', './js/content-extra.js', './js/icons.js', './js/fitness.js', './js/plan.js', './js/figures.js', './js/stories.js', './js/health.js', './js/i18n.js', './js/i18n-tl.js', './js/tech.js', './js/time.js', './js/screen.js', './js/me.js', './js/habits.js', './js/habits-seed.js', './js/deep.js', './js/nav.js', './js/gcal.js', './js/config.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
 ];
 
@@ -20,6 +20,8 @@ self.addEventListener('activate', (e) => {
 // Network first (so updates show up), cache fallback (so it works offline).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Only Light's own files. Google sign-in and Calendar requests go straight to Google and are never cached.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then((res) => {

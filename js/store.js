@@ -22,6 +22,7 @@ export const DEFAULTS = () => ({
     asthma: false, // asthma tracking & reminders (Grow → Health)
     hygAM: ['Brush teeth', 'Wash face', 'Shower', 'Sunscreen', 'Deodorant', 'Groom hair'],
     deepGoal: 60, shutdownTime: '17:00', // Focus tab: focused minutes a day, and when the shutdown ritual shows up
+    gcalClientId: '', // Google Calendar: OAuth web client ID pasted on this device ('' = use js/config.js)
     hygPM: ['Wash face', 'Brush teeth', 'Floss', 'Moisturize', 'Lay out tomorrow\'s clothes', 'Screens off 30 min before bed'],
   },
   days: {},     // 'YYYY-MM-DD' -> { water, exercise, deepWork, hygAM, hygPM, morning, evening }
@@ -43,10 +44,11 @@ export const DEFAULTS = () => ({
   habits: STARTER_HABITS().map((h) => ({ ...h, from: today() })), // daily habits { id, name, ic, days: [0–6, 0 = Sunday], time: 'HH:MM', note, from: 'YYYY-MM-DD' } (see habits.js)
   habitLog: {}, // 'YYYY-MM-DD' -> { habitId: 1 } for every habit ticked that day ('m' = the two-minute version)
   deep: {},     // Focus tab: { days: { 'YYYY-MM-DD': { shut: { stepId: 1 }, shutAt: ms, plan: 'tomorrow's deep work', bored: 1 } } } (see deep.js)
+  gcal: {},     // Google Calendar copy for offline: { on, email, events: [{ id, t, loc, link, allDay, s, e, light }], at, from, to, write, auto } (see gcal.js; the sign-in token is never stored here)
   atomicSeeded: true, // starter habits already carry their Atomic Habits identity, cue and two-minute version
 });
 
-const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me', 'habitLog', 'deep'];
+const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me', 'habitLog', 'deep', 'gcal'];
 const ARRAY_KEYS = ['tx', 'loans', 'jokes', 'journal', 'saved', 'sos', 'focusLog', 'workouts', 'schedule', 'habits'];
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 

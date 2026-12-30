@@ -66,6 +66,54 @@ Settings → **Appearance**: Auto / Dark / Light mode and four accent colors (Su
 
 Settings → **Add reminders to my calendar** downloads a calendar file with daily morning/evening check-in alarms and a Sunday weekly review. Open it on your phone to add them to Google/Apple/Outlook calendar. These are reliable even when the app is closed.
 
+## Google Calendar
+
+Under **More → Calendar** (in the side rail on a laptop, and from the Focus tab's "Google Calendar" button) you can connect your Google Calendar:
+
+- See the next 14 days of your **main Google calendar** next to the deep work you book in Light. Tap an event to open it in Google Calendar.
+- A booked deep work block that **overlaps** a meeting or class says so, on the Calendar page and on the Focus tab.
+- **Add deep work to Google Calendar**: when you book a block, tick "Also add it to my Google Calendar" (on by default once connected), or tap **Add to Google** on a block later. It shows up as "Deep work: …" in your own time zone.
+- The shutdown ritual's "Check tomorrow's calendar" step shows tomorrow's first event.
+- A copy of the 14 days stays on the device, so the page still works offline.
+
+**Privacy.** Signed out, Light makes no request to Google and works fully offline, exactly as before. Signing in happens in Google's own window, so Light never sees your password. There is no Light server: the browser talks straight to Google. The sign-in lasts about an hour and is kept only in that browser tab (never in your saved data or backups); after that, tap **Refresh** and Google signs you back in. **Disconnect** tells Google to drop Light's access and deletes the calendar copy from the device. (The calendar copy is included when you export a backup.)
+
+**Permissions (scopes).** Light asks for the narrowest Google Calendar permissions that do the job:
+
+| When | Scope | What it allows |
+| --- | --- | --- |
+| Connect | `calendar.events.owned.readonly` | See events on calendars you own |
+| The first time you add a deep work block to Google | `calendar.events.owned` | See, add and change events on calendars you own |
+
+Light reads only your main (primary) calendar, and only ever adds its own "Deep work" events. It never deletes anything on Google Calendar.
+
+**Android app.** Google doesn't allow its sign-in inside apps that show a website in a built-in browser, like the Light Android app. Use Light in Chrome (or install it from Chrome with ⋮ → *Install app*) for Calendar. The Android app keeps its own data, so the calendar shows where you connected it.
+
+### One-time setup: your own Google sign-in key (about 10 minutes)
+
+Light has no server, so you create a free Google OAuth client for your copy of Light once. You need a Google account; no billing is needed.
+
+1. **Create a project.** Open https://console.cloud.google.com/, click the project picker at the top → **New project**, name it `Light`, and create it. Make sure it's selected.
+2. **Turn on the Calendar API.** Go to **APIs & Services → Library**, search for **Google Calendar API**, open it and click **Enable**.
+3. **Set up the consent screen.** Go to **APIs & Services → OAuth consent screen** (in newer consoles: **Google Auth Platform → Branding / Audience / Data access**):
+   - User type **External**. App name `Light`, user support email and developer contact: your own email.
+   - Under **Data access** (or **Scopes**), add `.../auth/calendar.events.owned.readonly` and `.../auth/calendar.events.owned`. (Optional: Light asks for them itself, this just shows them on the consent screen.)
+   - Under **Audience** (or **Test users**), leave the app in **Testing** and add your own Gmail address as a **test user**. Only test users can sign in, which is what you want for a personal app.
+4. **Create the client ID.** Go to **APIs & Services → Credentials** (or **Google Auth Platform → Clients**) → **Create credentials → OAuth client ID**:
+   - Application type: **Web application**, name `Light web`.
+   - **Authorized JavaScript origins**: add `https://arvndlr.github.io` (no `/light`, no trailing slash). To test on your laptop too, also add `http://localhost:5173`. Leave **Authorized redirect URIs** empty.
+   - Click **Create** and copy the **Client ID** (it ends in `.apps.googleusercontent.com`). You don't need the client secret; never put it in Light.
+5. **Give Light the client ID**, one of two ways:
+   - On each device: open Light → **More → Calendar → One-time setup**, paste the client ID and tap **Save client ID**. It stays on that device.
+   - Or once for every device: put it in `js/config.js` (`export const GOOGLE_CLIENT_ID = '….apps.googleusercontent.com';`), bump `VERSION` in `sw.js` and push. A web client ID isn't a secret (Google expects it to be in the page), but it's left empty in the repo so you choose.
+6. **Connect.** Tap **Connect Google Calendar**. Google says the app isn't verified, because it's your own app in Testing: click **Continue**, tick the calendar permission and allow. Light shows your next 14 days.
+
+**If something goes wrong:**
+- *"Error 400: redirect_uri_mismatch" or "origin_mismatch"*: the address in step 4 must match exactly where you open Light (`https://arvndlr.github.io`).
+- *"Access blocked: Light has not completed the Google verification process"*: add your Gmail as a test user (step 3).
+- *"The Google Calendar API is turned off"*: do step 2 in the same project as the client ID.
+- *The sign-in window doesn't open*: allow pop-ups for the site, or open Light in Chrome instead of the Android app.
+
 ## Safety nets
 
 - **Undo** on every delete.
@@ -76,7 +124,7 @@ Settings → **Add reminders to my calendar** downloads a calendar file with dai
 ## Development
 
 ```bash
-npm test        # 127 unit tests for the core logic (Node 20+, no dependencies)
+npm test        # 143 unit tests for the core logic (Node 20+, no dependencies)
 npm start       # serve on http://localhost:5173
 ```
 
@@ -99,6 +147,8 @@ When you change any file, bump `VERSION` in `sw.js` so installed apps pick up th
 - `js/tech.js`: tech knowledge cards + quizzes for the feed
 - `js/me.js`: values, strengths and personality scoring, good-day formula, identities and their votes
 - `js/habits.js`: daily habits, streaks that skip rest days, "never miss twice", Atomic Habits (identity votes, habit stacking, two-minute version; starter habits in `js/habits-seed.js`)
+- `js/gcal.js`: Google Calendar sync: sign-in in the browser (Google Identity Services), the 14-day events copy, the Calendar agenda, clashes with deep work, and adding deep work blocks to Google (unit-tested)
+- `js/config.js`: optional Google OAuth web client ID for every device (empty by default)
 - `js/deep.js`: the Focus tab's logic: deep work stats, booked deep work blocks, the shutdown ritual and boredom reps (unit-tested)
 - `js/screen.js`: screen time per app from the Android app (sync, app categories, averages) and the Open Light instead? settings
 - `android/`: Light for Android — a small native shell that opens the live web app and reads per-app usage (Settings → Usage access). Built and published by `.github/workflows/android.yml` as https://github.com/arvndlr/light/releases/download/android/light.apk
