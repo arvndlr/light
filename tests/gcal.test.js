@@ -101,7 +101,7 @@ test('client ID: only real Google web client IDs count, and this device wins ove
   assert.equal(validClientId('123-abc.apps.googleusercontent.com'), true);
   assert.equal(validClientId('GOCSPX-secret'), false);
   assert.equal(validClientId(''), false);
-  assert.equal(clientId(), '');
+  assert.ok(validClientId(clientId()), 'the built-in ID from js/config.js is valid');
   S.settings.gcalClientId = ' 123-abc.apps.googleusercontent.com ';
   assert.equal(clientId(), '123-abc.apps.googleusercontent.com');
 });
@@ -111,7 +111,9 @@ test('signed out, nothing touches the network', async () => {
   globalThis.fetch = () => { calls++; return Promise.reject(new Error('no')); };
   try {
     assert.equal(hasToken(), false);
-    await assert.rejects(connect(), (e) => e.code === 'noclient');
+    S.settings.gcalClientId = 'not-an-id';
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+    await assert.rejects(connect(), (e) => e.code === 'offline');
     disconnect();
     assert.equal(calls, 0);
     assert.deepEqual(S.gcal, {});
