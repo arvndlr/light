@@ -4,7 +4,7 @@
 
 /**
  * Google OAuth web client ID for Calendar sync, e.g. '1234567890-abc123.apps.googleusercontent.com'.
- * Leave it empty to paste the ID on the Calendar page instead (Focus → Calendar); that copy stays on the device.
+ * An ID pasted on the Calendar page (More → Calendar → setup) overrides this one on that device.
  * See "Google Calendar" in README.md for how to create one.
  */
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '439098190168-jv1oe09upffgiukglfcegiooet9642hs.apps.googleusercontent.com';
