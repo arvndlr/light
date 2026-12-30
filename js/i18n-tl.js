@@ -12,6 +12,8 @@ const dict = {
   'Decrease': 'Bawasan', 'Increase': 'Dagdagan', 'Minutes': 'Minuto', 'minutes': 'minuto', 'Duration': 'Tagal', 'Time spent': 'Oras na nagamit',
   'Optional': 'Optional', 'Locked': 'Naka-lock', 'remaining': 'natitira', 'sec': 'seg', 'Now': 'Ngayon', 'Main': 'Main',
   'Something went wrong. Your data is safe.': 'May nagkamali. Ligtas ang data mo.', 'A new version of Light is ready.': 'May bagong version ng Light.',
+  'Check for updates': 'Mag-check ng update', 'Checking for updates…': 'Nagche-check ng update…', 'You have the latest version ✓': 'Pinakabagong version na ang gamit mo ✓',
+  'Couldn’t check right now. Try again when you’re online.': 'Hindi ma-check ngayon. Subukan ulit kapag online ka.', 'Reload the page to get the newest version.': 'I-reload ang page para makuha ang pinakabagong version.',
   'Write something first': 'Sumulat muna ng kahit ano', 'Copied to clipboard': 'Nakopya na', 'Couldn’t copy on this device': 'Hindi ma-copy sa device na ito',
   'Entry deleted': 'Na-delete ang entry', 'Joke deleted': 'Na-delete ang joke', 'Saved card deleted': 'Na-delete ang naka-save na card',
 
