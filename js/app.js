@@ -33,9 +33,10 @@ import {
   deepBlocksOn, nextDeepBlock, planDeepBlock, toggleShutStep, shutStepsDone, shutdownDone, completeShutdown, reopenShutdown, setTomorrowPlan,
   tomorrowPlan, planForToday, shutdownStreak, toggleBored, boredOn, boredStreak, deepDay,
 } from './deep.js';
+import { parseVoice, applyVoice, voiceLogOn, micKind, listen, stopListening, isListening, onDeviceStatus, installOnDevice } from './voice.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.15.0';
+const APP_VERSION = '3.16.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -381,6 +382,7 @@ function viewToday() {
   </section>
 
   ${nextUpHTML()}
+  ${voiceCardHTML()}
   ${habitsStripHTML()}
   ${chestReady() ? `<button class="card chest-card" data-act="chest"><span class="chest-ic" aria-hidden="true">🎁</span><span class="grow" style="text-align:left"><strong>Daily reward unlocked!</strong><br><span class="small muted">You completed both check-ins. Open your chest.</span></span><span class="pill gold">Open</span></button>` : ''}
   ${missedYesterday ? `<button class="card banner-btn" data-act="open-evening-y"><span class="ico" aria-hidden="true">🕰️</span> <span><strong>Yesterday's evening check-in is missing.</strong> <span class="small muted">Log it now so your stats stay true.</span></span></button>` : ''}
@@ -964,6 +966,102 @@ function habitForm(h) {
 }
 const openHabit = (id) => { const h = id ? habit(id) : null; if (id && !h) return; openModal(habitForm(h), { label: h ? 'Edit habit' : 'New habit' }); };
 /** Compact strip on Today: tick today's habits without leaving the screen. */
+// ----- Voice log: say what you did, Light files it (rules in voice.js, all on the phone) -----
+function voiceCardHTML() {
+  const n = voiceLogOn().length;
+  return `<button class="card voice-card" data-act="voice-open">
+    <span class="voice-mic-ic" aria-hidden="true">${icon('mic', 24)}</span>
+    <span class="grow"><strong>Tell Light what you did</strong><br><span class="small muted">${n ? `${n} ${n === 1 ? 'entry' : 'entries'} today · tap to add more` : 'Say it or type it. Light files it under the right tab.'}</span></span>
+  </button>`;
+}
+const VOICE_MONEY = { out: ['Spent', 'Money'], in: ['Received', 'Money'], save: ['Saved', 'Money · savings'], pay: ['Paid', 'Money · loans'], collect: ['Got back', 'Money · loans'] };
+function voiceCatSelect(it, i) {
+  const list = it.type === 'out' ? CATS_OUT : it.type === 'in' ? CATS_IN : it.type === 'save' ? CATS_SAVE : null;
+  if (!list) return '';
+  return `<select class="v-cat" data-vc="${i}" aria-label="Category">${list.map(([id, ic, n]) => `<option value="${id}" ${id === it.cat ? 'selected' : ''}>${ic} ${n}</option>`).join('')}</select>`;
+}
+function voiceItemHTML(it, i) {
+  const k = today(), when = it.dk && it.dk !== k ? `<span class="pill">Yesterday</span> ` : '';
+  const qty = (unit, step = 1) => `<input type="number" class="v-qty" data-vq="${i}" value="${it.qty}" min="0" step="${step}" inputmode="decimal" aria-label="${unit}">`;
+  let main = '', sub = '', edit = '';
+  if (it.kind === 'money') {
+    const [verb, where] = VOICE_MONEY[it.type] || ['Money', 'Money'];
+    main = `<span>${verb}</span> ${it.who ? `<span data-i18n-skip>${esc(it.who)}</span>` : ''}`;
+    const sg = S.settings.savingsGoal;
+    sub = `<span>${where}</span>${it.type === 'out' ? ' · <span>counts toward this month’s budget</span>' : it.type === 'save' && sg ? ` · <span>counts toward</span> <span data-i18n-skip>${esc(S.settings.savingsName || 'savings goal')}</span>` : ''}`;
+    edit = `<label class="v-amt"><span aria-hidden="true">${esc(S.settings.currency)}</span>${qty('Amount', 'any')}</label>${voiceCatSelect(it, i)}`;
+  } else if (it.kind === 'water') { main = '<span>Glasses of water</span>'; sub = '<span>Today · Water</span>'; edit = qty('Glasses'); }
+  else if (it.kind === 'exercise') { main = '<span>Minutes of exercise</span>'; sub = '<span>Today · Move</span>'; edit = qty('Minutes', 5); }
+  else if (it.kind === 'focus') { main = `<span>Minutes of focused work</span>${it.label ? ` · <span data-i18n-skip>${esc(it.label)}</span>` : ''}`; sub = '<span>Focus · deep work</span>'; edit = qty('Minutes', 5); }
+  else if (it.kind === 'habit') { main = `<span>Tick habit</span> <span data-i18n-skip>“${esc(it.name)}”</span>`; sub = '<span>Habits</span>'; }
+  else if (it.kind === 'prio') { main = `<span>Mark priority done</span> <span data-i18n-skip>“${esc(it.name)}”</span>`; sub = '<span>Today’s top priorities</span>'; }
+  else if (it.kind === 'hyg') { main = `<span>Tick</span> <span data-i18n-skip>“${esc(it.name)}”</span>`; sub = `<span>${it.list === 'hygAM' ? 'Morning hygiene' : 'Night hygiene'}</span>`; }
+  else if (it.kind === 'goal') { main = `<span>Goal progress</span> <span data-i18n-skip>“${esc(it.name)}”</span>`; sub = `<span>Goals</span> · ${it.from}% → ${clamp(it.from + (+it.qty || 0))}%`; edit = `${qty('Percent', 5)}<span class="tiny muted">%</span>`; }
+  return `<div class="v-item ${it.on ? 'on' : ''}">
+    <button class="v-tick" data-act="voice-item" data-i="${i}" aria-pressed="${!!it.on}" aria-label="File this"><span class="hbox" aria-hidden="true">${it.on ? icon('check', 14) : ''}</span></button>
+    <span class="v-ic" aria-hidden="true">${it.ic}</span>
+    <div class="grow"><div class="v-main">${when}${main}</div><div class="tiny muted">${sub}</div>${edit ? `<div class="v-edit">${edit}</div>` : ''}</div>
+  </div>`;
+}
+function renderVoiceItems() {
+  const box = $('#v-items'), v = UI.voice; if (!box || !v) return;
+  const its = v.items;
+  box.innerHTML = !v.text.trim() ? ''
+    : `<div class="small muted v-head">${its.length ? 'Light will file these. Untick or change anything first.' : 'Nothing to file yet. It will still be saved in your log.'}</div>`
+      + its.map(voiceItemHTML).join('')
+      + (v.unmatched.length && its.length ? `<div class="tiny muted v-rest"><span>Kept in your log only:</span> <span data-i18n-skip>${esc(v.unmatched.join(' · '))}</span></div>` : '');
+  const btn = $('#v-save'); if (btn) btn.textContent = its.filter((x) => x.on).length ? `Save and file ${its.filter((x) => x.on).length}` : 'Save to my log';
+}
+function voiceReparse() {
+  const v = UI.voice; if (!v) return;
+  const old = Object.fromEntries(v.items.map((it) => [it.key, it]));
+  const r = parseVoice(v.text);
+  // Keep your edits (unticked items, changed amounts) for suggestions that are still there.
+  v.items = r.items.map((it) => (old[it.key] && old[it.key].src === `${it.qty}|${it.cat || ''}` ? { ...it, on: old[it.key].on, qty: old[it.key].qty, cat: old[it.key].cat, src: old[it.key].src } : { ...it, src: `${it.qty}|${it.cat || ''}` }));
+  v.unmatched = r.unmatched;
+  renderVoiceItems();
+}
+let voiceT = null;
+const voiceHint = () => {
+  const m = micKind();
+  return m === 'native' ? 'Tap the mic and talk. Your phone turns it into text, offline if its offline speech pack is on.'
+    : m === 'browser' ? 'Tap the mic and talk. In Chrome this may need internet. Offline, use your keyboard’s mic in the box (Gboard works offline once offline voice typing is on).'
+      : 'Use your keyboard’s mic in the box to talk. Gboard works offline once offline voice typing is on.';
+};
+const VOICE_ERR = {
+  offline: 'This browser needs internet for voice right now. Tap the box and use your keyboard’s mic instead.',
+  denied: 'Light can’t use the mic. Allow the microphone for Light, or use your keyboard’s mic in the box.',
+  nospeech: 'I didn’t catch that. Tap the mic and try again.',
+  unsupported: 'Voice isn’t built into this browser. Use your keyboard’s mic in the box.',
+  busy: 'The mic is busy. Try again in a moment.',
+};
+function openVoice() {
+  UI.voice = { text: '', items: [], unmatched: [] };
+  const k = today(), earlier = voiceLogOn(k).slice(-5).reverse();
+  const tm = (ms) => new Date(ms).toLocaleTimeString(getLocale() || [], { hour: 'numeric', minute: '2-digit' });
+  openModal(`<div class="row between"><h2>🎙️ What did you do?</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
+    <p class="small muted" style="margin:8px 0 12px">Say it like you’d tell a friend, for example: “Walked 20 minutes, drank 2 glasses of water, spent 150 on lunch.” Nothing is filed until you tap Save.</p>
+    <div class="v-input">
+      <textarea id="v-text" rows="3" placeholder="Tap the mic, or type here" aria-label="What did you do?"></textarea>
+      ${micKind() !== 'none' ? `<button class="v-mic" id="v-mic" data-act="voice-mic" aria-label="Start talking">${icon('mic', 24)}</button>` : ''}
+    </div>
+    <div id="v-status" class="tiny muted v-status" role="status" aria-live="polite">${voiceHint()}</div>
+    <div id="v-pack"></div>
+    <div id="v-items" class="v-items"></div>
+    <button class="btn primary block" id="v-save" data-act="voice-save" style="margin-top:14px">Save to my log</button>
+    ${earlier.length ? `<div class="small muted" style="margin:18px 0 8px">Earlier today</div><div class="v-log">${earlier.map((e) => `<div class="v-log-row"><span class="tiny muted">${tm(e.at)}</span><span class="small" data-i18n-skip>${esc(e.text)}</span></div>`).join('')}</div>` : ''}`,
+  { label: 'Voice log', onClose: () => { stopListening(); UI.voice = null; render(); } });
+  // In Chrome, offer the offline speech pack when the browser can download one.
+  if (micKind() === 'browser') onDeviceStatus(S.settings.lang).then((st) => {
+    const el = $('#v-pack'); if (!el || st !== 'downloadable') return;
+    el.innerHTML = `<button class="btn sm" data-act="voice-pack" style="margin-top:8px">${icon('download', 15)} Get offline voice for this browser</button>`;
+  });
+}
+function setVoiceText(t) {
+  const ta = $('#v-text'); if (!ta || !UI.voice) return;
+  ta.value = t; UI.voice.text = t; voiceReparse();
+}
+
 function habitsStripHTML() {
   const k = today(), t = todayHabits(k);
   if (!t.due.length) return '';
@@ -2261,6 +2359,37 @@ function removeWithUndo(arr, idx, label) {
 const A = {
   tab: (el) => { closeModal(); go(el.dataset.tab); },
   'more-tabs': () => openMoreTabs(),
+  'voice-open': () => openVoice(),
+  'voice-mic': () => {
+    if (isListening()) { stopListening(); return; }
+    const ta = $('#v-text'), base = ta?.value.trim() || '', st = $('#v-status'), mic = $('#v-mic');
+    mic?.classList.add('live'); mic?.setAttribute('aria-label', 'Stop'); if (st) st.textContent = 'Listening… speak now.';
+    buzz(10);
+    listen(S.settings.lang, {
+      onText: (t) => setVoiceText(base ? `${base}. ${t}` : t),
+      onEnd: (err) => {
+        const m = $('#v-mic'); m?.classList.remove('live'); m?.setAttribute('aria-label', 'Start talking');
+        const s2 = $('#v-status'); if (s2) s2.textContent = err ? VOICE_ERR[err] || VOICE_ERR.unsupported : voiceHint();
+      },
+    });
+  },
+  'voice-pack': async (el) => {
+    el.disabled = true; el.textContent = 'Downloading…';
+    const ok = await installOnDevice(S.settings.lang);
+    const box = $('#v-pack'); if (box) box.innerHTML = `<div class="tiny muted" style="margin-top:8px">${ok ? 'Offline voice is ready in this browser.' : 'This browser couldn’t download offline voice. Your keyboard’s mic still works offline.'}</div>`;
+  },
+  'voice-item': (el) => { const it = UI.voice?.items[+el.dataset.i]; if (!it) return; it.on = !it.on; buzz(8); renderVoiceItems(); },
+  'voice-save': () => {
+    const v = UI.voice; if (!v) return;
+    const text = ($('#v-text')?.value || '').trim();
+    if (!text) { toast('Say or type what you did first'); $('#v-text')?.focus(); return; }
+    stopListening();
+    if (text !== v.text.trim()) { clearTimeout(voiceT); v.text = text; voiceReparse(); }
+    const items = v.items.filter((it) => it.on);
+    const undo = applyVoice(text, items);
+    persist(); closeModal(); buzz(); if (items.length) burst();
+    toast(items.length ? `🎙️ Saved · filed ${items.length} ${items.length === 1 ? 'thing' : 'things'}` : '🎙️ Saved to your log', { undo: () => { undo(); persist(); render(); } });
+  },
   'open-morning': () => openWizard('morning'),
   'open-evening': () => openWizard('evening'),
   'open-evening-y': () => openWizard('evening', addDays(today(), -1)),
@@ -2778,6 +2907,13 @@ document.addEventListener('submit', (e) => {
 // Wizard free-text / time / number / range inputs: update the draft without re-rendering (keeps focus & caret).
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.id === 'v-text' && UI.voice) { UI.voice.text = el.value; clearTimeout(voiceT); voiceT = setTimeout(voiceReparse, 250); return; }
+  if (el.dataset.vq != null && UI.voice) {
+    const it = UI.voice.items[+el.dataset.vq]; if (!it) return;
+    it.qty = el.value === '' ? 0 : +el.value;
+    if (it.kind === 'goal') { const sub = el.closest('.v-item')?.querySelector('.tiny.muted'); if (sub) sub.innerHTML = `<span>Goals</span> · ${it.from}% → ${clamp(it.from + (+it.qty || 0))}%`; }
+    return;
+  }
   if (!wiz || !el.dataset.w) return;
   const k = el.dataset.w;
   if (k === 'prio') { wiz.draft.priorities[+el.dataset.i].t = el.value; return; }
@@ -2786,6 +2922,7 @@ document.addEventListener('input', (e) => {
   if (k === 'bed' || k === 'wake') { const s = $('#sleep-h'); if (s) s.textContent = sleepHours(wiz.draft) ?? '–'; }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.vc != null && UI.voice) { const it = UI.voice.items[+e.target.dataset.vc]; if (it) it.cat = e.target.value; return; }
   if (e.target.id === 'sd-plan') { setTomorrowPlan(e.target.value); save(); return; }
   if (e.target.id !== 'import-file') return;
   const f = e.target.files[0]; if (!f) return;

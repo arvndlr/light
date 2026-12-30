@@ -523,6 +523,41 @@ patterns.unshift(
   [/^(.+) · (\d+) entries$/, '$1 · $2 entries'],
 );
 
+// Voice log
+Object.assign(dict, {
+  'Tell Light what you did': 'Sabihin sa Light ang ginawa mo', 'Say it or type it. Light files it under the right tab.': 'Sabihin o i-type. Ilalagay ito ng Light sa tamang tab.',
+  'What did you do?': 'Ano ang ginawa mo?', 'Voice log': 'Voice log', 'Start talking': 'Magsalita', 'Stop': 'Ihinto', 'Tap the mic, or type here': 'I-tap ang mic, o mag-type dito',
+  'Say it like you’d tell a friend, for example: “Walked 20 minutes, drank 2 glasses of water, spent 150 on lunch.” Nothing is filed until you tap Save.':
+    'Sabihin na parang kinukwento mo sa kaibigan, halimbawa: “Naglakad ako ng 20 minuto, uminom ng 2 baso ng tubig, gumastos ng 150 sa tanghalian.” Walang mase-save hangga’t hindi mo tina-tap ang Save.',
+  'Save to my log': 'I-save sa log ko', 'Earlier today': 'Kanina', 'Listening… speak now.': 'Nakikinig… magsalita na.',
+  'Light will file these. Untick or change anything first.': 'Ilalagay ng Light ang mga ito. I-untick o baguhin muna kung kailangan.',
+  'Nothing to file yet. It will still be saved in your log.': 'Wala pang ilalagay. Mase-save pa rin ito sa log mo.', 'Kept in your log only:': 'Sa log mo lang:',
+  'Tap the mic and talk. Your phone turns it into text, offline if its offline speech pack is on.': 'I-tap ang mic at magsalita. Gagawin itong text ng phone mo, kahit offline kung naka-on ang offline speech pack nito.',
+  'Tap the mic and talk. In Chrome this may need internet. Offline, use your keyboard’s mic in the box (Gboard works offline once offline voice typing is on).': 'I-tap ang mic at magsalita. Sa Chrome, baka kailangan ng internet. Kapag offline, gamitin ang mic ng keyboard sa box (gumagana offline ang Gboard kapag naka-on ang offline voice typing).',
+  'Use your keyboard’s mic in the box to talk. Gboard works offline once offline voice typing is on.': 'Gamitin ang mic ng keyboard sa box para magsalita. Gumagana offline ang Gboard kapag naka-on ang offline voice typing.',
+  'This browser needs internet for voice right now. Tap the box and use your keyboard’s mic instead.': 'Kailangan ng internet ng browser na ito para sa voice ngayon. I-tap ang box at gamitin na lang ang mic ng keyboard.',
+  'Light can’t use the mic. Allow the microphone for Light, or use your keyboard’s mic in the box.': 'Hindi magamit ng Light ang mic. Payagan ang microphone para sa Light, o gamitin ang mic ng keyboard sa box.',
+  'I didn’t catch that. Tap the mic and try again.': 'Hindi ko narinig nang maayos. I-tap ulit ang mic.',
+  'Voice isn’t built into this browser. Use your keyboard’s mic in the box.': 'Walang voice ang browser na ito. Gamitin ang mic ng keyboard sa box.',
+  'The mic is busy. Try again in a moment.': 'Gamit pa ang mic. Subukan ulit mamaya.',
+  'Get offline voice for this browser': 'Kunin ang offline voice para sa browser na ito', 'Downloading…': 'Dina-download…',
+  'Offline voice is ready in this browser.': 'Handa na ang offline voice sa browser na ito.',
+  'This browser couldn’t download offline voice. Your keyboard’s mic still works offline.': 'Hindi ma-download ng browser ang offline voice. Gumagana pa rin offline ang mic ng keyboard mo.',
+  'Say or type what you did first': 'Sabihin o i-type muna ang ginawa mo', 'Saved to your log': 'Na-save sa log mo', 'File this': 'Isama ito',
+  'Spent': 'Ginastos', 'Received': 'Natanggap', 'Saved': 'Inipon', 'Paid': 'Binayaran', 'Got back': 'Naibalik sa iyo',
+  'Money · savings': 'Pera · ipon', 'Money · loans': 'Pera · utang', 'counts toward this month’s budget': 'bilang sa budget ngayong buwan', 'counts toward': 'bilang sa',
+  'Glasses of water': 'Baso ng tubig', 'Today · Water': 'Ngayon · Tubig', 'Minutes of exercise': 'Minuto ng ehersisyo', 'Today · Move': 'Ngayon · Galaw',
+  'Minutes of focused work': 'Minuto ng focused na trabaho', 'Focus · deep work': 'Focus · deep work', 'Tick habit': 'I-tick ang habit',
+  'Mark priority done': 'Markahang tapos ang priority', 'Today’s top priorities': 'Top priorities ngayon', 'Tick': 'I-tick',
+  'Morning hygiene': 'Hygiene sa umaga', 'Night hygiene': 'Hygiene sa gabi', 'Goal progress': 'Progress ng goal', 'Goals': 'Goals', 'Yesterday': 'Kahapon',
+  'Amount': 'Halaga', 'Glasses': 'Baso', 'Percent': 'Porsyento', 'Category': 'Kategorya',
+});
+patterns.unshift(
+  [/^(\d+) (?:entry|entries) today · tap to add more$/, '$1 entry ngayon · i-tap para magdagdag'],
+  [/^Save and file (\d+)$/, 'I-save at ilagay ang $1'],
+  [/^Saved · filed (\d+) (?:thing|things)$/, 'Na-save · $1 ang nailagay'],
+);
+
 export default { dict, patterns };
 
 // Money: balance over time
