@@ -1,10 +1,11 @@
 // Persistence layer: one versioned JSON document in localStorage, with schema
 // migrations and a once-a-day automatic snapshot for recovery.
 import { today } from './util.js';
+import { STARTER_HABITS } from './habits-seed.js';
 
 export const KEY = 'light.v1';
 export const BACKUP_KEY = 'light.autobackup';
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 
 export const DEFAULTS = () => ({
   v: SCHEMA,
@@ -38,16 +39,19 @@ export const DEFAULTS = () => ({
   feedSeen: {},  // card id -> last shown (ms); prevents repeats across sessions
   storiesRead: {}, // story card id -> date finished
   timer: null,  // running focus session { start, dur, label }
+  habits: STARTER_HABITS().map((h) => ({ ...h, from: today() })), // daily habits { id, name, ic, days: [0–6, 0 = Sunday], time: 'HH:MM', note, from: 'YYYY-MM-DD' } (see habits.js)
+  habitLog: {}, // 'YYYY-MM-DD' -> { habitId: 1 } for every habit ticked that day
 });
 
-const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me'];
-const ARRAY_KEYS = ['tx', 'loans', 'jokes', 'journal', 'saved', 'sos', 'focusLog', 'workouts', 'schedule'];
+const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me', 'habitLog'];
+const ARRAY_KEYS = ['tx', 'loans', 'jokes', 'journal', 'saved', 'sos', 'focusLog', 'workouts', 'schedule', 'habits'];
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
 /** Upgrade any older (or partially corrupt) document to the current schema. Never throws. */
 export function migrate(raw) {
   const d = DEFAULTS();
   if (!isObj(raw)) return d;
+  const hadHabits = Array.isArray(raw.habits);
   const s = { ...d, ...raw, settings: { ...d.settings, ...(isObj(raw.settings) ? raw.settings : {}) } };
   for (const k of OBJECT_KEYS) if (!isObj(s[k])) s[k] = {};
   for (const k of ARRAY_KEYS) if (!Array.isArray(s[k])) s[k] = [];
@@ -59,6 +63,11 @@ export function migrate(raw) {
     while (s.profile.goals.length < 3) s.profile.goals.push({ t: '', p: 0 });
   }
   for (const l of ['hygAM', 'hygPM']) if (!Array.isArray(s.settings[l]) || !s.settings[l].length) s.settings[l] = d.settings[l];
+  // v2 -> v3: daily habits arrived. Start with the 2027 routine once; after that the list is yours (even if empty).
+  if (!hadHabits) s.habits = STARTER_HABITS().map((h) => ({ ...h, from: today() }));
+  s.habits = s.habits.filter((h) => isObj(h) && h.id && String(h.name || '').trim())
+    .map((h) => ({ ...h, name: String(h.name).trim(), days: Array.isArray(h.days) && h.days.length ? h.days.filter((x) => x >= 0 && x <= 6) : [0, 1, 2, 3, 4, 5, 6] }));
+  for (const [k, v] of Object.entries(s.habitLog)) if (!isObj(v)) delete s.habitLog[k];
   s.tx = s.tx.filter((t) => isObj(t) && t.date && Number(t.amount) > 0);
   s.v = SCHEMA;
   return s;
