@@ -32,6 +32,7 @@ export const DEFAULTS = () => ({
   screen: {},   // screen time from the Android app: 'YYYY-MM-DD' -> [{ p: package, n: name, m: minutes, c: android category }]
   screenAt: null,
   me: {},       // { values: [ids], strengths: {id: 1–5}, traits: {id: 0–100}, ids: [identities], letters: [{ id, date, open, text }], at: {} }
+  voiceLog: [], // voice log entries { id, date, at: ms, text, filed: [kinds] } (see voice.js)
   schedule: [], // time blocks { id, cat, title, start, end, note, date (one-off) | rep: [weekdays], from, skip: [dates] }
   badges: {}, claims: {}, reviews: {}, chests: {},
   feedPrefs: {}, // card kind -> learned preference score (see feed.js)
@@ -43,12 +44,11 @@ export const DEFAULTS = () => ({
   habits: STARTER_HABITS().map((h) => ({ ...h, from: today() })), // daily habits { id, name, ic, days: [0–6, 0 = Sunday], time: 'HH:MM', note, from: 'YYYY-MM-DD' } (see habits.js)
   habitLog: {}, // 'YYYY-MM-DD' -> { habitId: 1 } for every habit ticked that day ('m' = the two-minute version)
   deep: {},     // Focus tab: { days: { 'YYYY-MM-DD': { shut: { stepId: 1 }, shutAt: ms, plan: 'tomorrow's deep work', bored: 1 } } } (see deep.js)
-  voiceLog: [], // voice log entries { id, date, at: ms, text, filed: [kinds] } (see voice.js)
   atomicSeeded: true, // starter habits already carry their Atomic Habits identity, cue and two-minute version
 });
 
 const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me', 'habitLog', 'deep'];
-const ARRAY_KEYS = ['tx', 'loans', 'jokes', 'journal', 'saved', 'sos', 'focusLog', 'workouts', 'schedule', 'habits', 'voiceLog'];
+const ARRAY_KEYS = ['tx', 'loans', 'jokes', 'journal', 'saved', 'sos', 'focusLog', 'workouts', 'schedule', 'habits'];
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
 /** Upgrade any older (or partially corrupt) document to the current schema. Never throws. */
@@ -83,6 +83,7 @@ export function migrate(raw) {
     s.atomicSeeded = true;
   }
   if (!isObj(s.deep.days)) s.deep.days = {};
+  if (!Array.isArray(s.voiceLog)) s.voiceLog = [];
   s.tx = s.tx.filter((t) => isObj(t) && t.date && Number(t.amount) > 0);
   s.v = SCHEMA;
   return s;

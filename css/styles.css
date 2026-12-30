@@ -1330,6 +1330,33 @@ body.feed-mode #nav { --glass: rgba(6, 8, 16, .55); --line-strong: rgba(255, 255
 .rot-d { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .hb-check, .hb-card, .hb-chip { transition: none; } }
 
+/* ----- Voice log ----- */
+.voice-card { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; text-align: left; }
+.voice-mic-ic { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.v-input { position: relative; }
+.v-input textarea { width: 100%; padding-right: 70px; min-height: 96px; }
+.v-mic { position: absolute; right: 10px; bottom: 12px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #1a1200); box-shadow: var(--shadow); transition: transform .12s var(--ease); }
+.v-mic:active { transform: scale(.94); }
+.v-mic.live { background: var(--bad); color: #fff; animation: v-pulse 1.2s ease-in-out infinite; }
+@keyframes v-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 12px transparent; } }
+.v-status { margin-top: 8px; min-height: 1.2em; }
+.v-items { display: grid; gap: 8px; margin-top: 12px; }
+.v-head { margin-bottom: 2px; }
+.v-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 13px; background: var(--surface-2); border: 1px solid var(--line); opacity: .6; transition: opacity .2s, border-color .2s, background .2s; }
+.v-item.on { opacity: 1; background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.v-item.on .hbox { background: var(--good); border-color: var(--good); color: #fff; }
+.v-tick { padding: 2px; }
+.v-ic { font-size: 1.2rem; line-height: 1.5; }
+.v-main { font-weight: 650; font-size: .92rem; }
+.v-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.v-edit input[type=number] { width: 96px; padding: 6px 10px; }
+.v-edit select { padding: 6px 10px; max-width: 190px; }
+.v-amt { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.v-rest { margin-top: 4px; }
+.v-log { display: grid; gap: 6px; }
+.v-log-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 8px 10px; border-radius: 11px; background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) { .v-mic.live { animation: none; } .v-item { transition: none; } }
+
 /* ---------- Easier on phones ---------- */
 /* Money: add a record from the top of the screen. */
 .quick-add-row { display: flex; gap: 6px; overflow-x: auto; margin: 10px -16px 14px; padding: 2px 16px; scrollbar-width: none; }
@@ -1394,30 +1421,3 @@ body.modal-open .sos { opacity: 0; pointer-events: none; }
 #fo-ready .check + .check { margin-top: 8px; }
 .sd-card.sd-done { border-color: color-mix(in srgb, var(--good) 35%, transparent); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
 .sd-card .check .tiny { font-weight: 500; }
-
-/* ----- Voice log ----- */
-.voice-card { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; text-align: left; }
-.voice-mic-ic { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
-.v-input { position: relative; }
-.v-input textarea { width: 100%; padding-right: 70px; min-height: 96px; }
-.v-mic { position: absolute; right: 10px; bottom: 12px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #1a1200); box-shadow: var(--shadow); transition: transform .12s var(--ease); }
-.v-mic:active { transform: scale(.94); }
-.v-mic.live { background: var(--bad); color: #fff; animation: v-pulse 1.2s ease-in-out infinite; }
-@keyframes v-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 12px transparent; } }
-.v-status { margin-top: 8px; min-height: 1.2em; }
-.v-items { display: grid; gap: 8px; margin-top: 12px; }
-.v-head { margin-bottom: 2px; }
-.v-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 13px; background: var(--surface-2); border: 1px solid var(--line); opacity: .6; transition: opacity .2s, border-color .2s, background .2s; }
-.v-item.on { opacity: 1; background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
-.v-item.on .hbox { background: var(--good); border-color: var(--good); color: #fff; }
-.v-tick { padding: 2px; }
-.v-ic { font-size: 1.2rem; line-height: 1.5; }
-.v-main { font-weight: 650; font-size: .92rem; }
-.v-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.v-edit input[type=number] { width: 96px; padding: 6px 10px; }
-.v-edit select { padding: 6px 10px; max-width: 190px; }
-.v-amt { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
-.v-rest { margin-top: 4px; }
-.v-log { display: grid; gap: 6px; }
-.v-log-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 8px 10px; border-radius: 11px; background: var(--surface-2); }
-@media (prefers-reduced-motion: reduce) { .v-mic.live { animation: none; } .v-item { transition: none; } }

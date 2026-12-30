@@ -101,6 +101,7 @@ When you change any file, bump `VERSION` in `sw.js` so installed apps pick up th
 - `js/me.js`: values, strengths and personality scoring, good-day formula, identities and their votes
 - `js/habits.js`: daily habits, streaks that skip rest days, "never miss twice", Atomic Habits (identity votes, habit stacking, two-minute version; starter habits in `js/habits-seed.js`)
 - `js/deep.js`: the Focus tab's logic: deep work stats, booked deep work blocks, the shutdown ritual and boredom reps (unit-tested)
+- `js/voice.js`: the voice log: on-device word rules (English and Tagalog) that turn what you said into Money, Water, Habits, Move, Focus, priorities, hygiene and goal entries, saving with undo, and listening through the Android app's speech recognizer or the browser (unit-tested)
 - `js/screen.js`: screen time per app from the Android app (sync, app categories, averages) and the Open Light instead? settings
 - `android/`: Light for Android — a small native shell that opens the live web app and reads per-app usage (Settings → Usage access). Built and published by `.github/workflows/android.yml` as https://github.com/arvndlr/light/releases/download/android/light.apk
 - `js/time.js`: time blocks, where your time goes, time insights and "what you could become"

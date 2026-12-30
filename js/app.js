@@ -23,6 +23,7 @@ import { figureSVG, hasFigure, poseCount, animateFigures } from './figures.js';
 import { setLang, LANGS, locale, tr, getLang } from './i18n.js';
 import { TABS, MORE_TABS, MORE_INFO, isMain, inMore } from './nav.js';
 import { setLocale, getLocale } from './util.js';
+import { parseVoice, applyVoice, voiceLogOn, micKind, listen, stopListening, isListening, onDeviceStatus, installOnDevice } from './voice.js';
 import {
   habit, activeHabits, isDue, isDone, toggleHabit, currentStreak, bestStreak, missState, lastDueBefore, recentDays, completionRate,
   todayHabits, habitWeek, perfectDays, addHabit, updateHabit, removeHabit, moveHabit, daysLabel, HABIT_ICONS, ALL_DAYS, WEEKDAYS, STARTER_HABITS,
@@ -33,10 +34,9 @@ import {
   deepBlocksOn, nextDeepBlock, planDeepBlock, toggleShutStep, shutStepsDone, shutdownDone, completeShutdown, reopenShutdown, setTomorrowPlan,
   tomorrowPlan, planForToday, shutdownStreak, toggleBored, boredOn, boredStreak, deepDay,
 } from './deep.js';
-import { parseVoice, applyVoice, voiceLogOn, micKind, listen, stopListening, isListening, onDeviceStatus, installOnDevice } from './voice.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.16.0';
+const APP_VERSION = '3.15.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
