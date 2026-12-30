@@ -1343,7 +1343,18 @@ body.feed-mode #nav { --glass: rgba(6, 8, 16, .55); --line-strong: rgba(255, 255
 .icon-btn.xs, .chip.sm, .btn.sm { position: relative; }
 .icon-btn.xs::after, .chip.sm::after { content: ''; position: absolute; inset: -6px; }
 .chip.sm { padding: 7px 12px; font-size: .8rem; }
-/* Seven tabs fit comfortably on small phones. */
+/* Phones: four main tabs + More (the rest open from the More sheet). Laptops: the side rail shows every tab. */
+#nav .nav-extra { display: none; }
+@media (min-width: 900px) { #nav .nav-extra { display: flex; } #nav .nav-more { display: none; } }
+.more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.more-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; text-align: left; transition: transform .2s var(--spring), border-color .2s; }
+.more-tile:active { transform: scale(.97); }
+.more-tile strong { font-size: .98rem; line-height: 1.2; margin-top: 4px; }
+.more-tile .mt-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: var(--accent-soft); color: var(--accent-text); }
+.more-tile .mt-ic .i { stroke-width: 1.9; }
+.more-tile.on { border-color: var(--accent); }
+.more-settings { width: 100%; justify-content: center; margin-top: 12px; }
+/* Five slots on the bar leave room for clear labels, even on small phones. */
 #nav { gap: 2px; padding: 5px; }
 .nav-btn { font-size: .68rem; letter-spacing: -.01em; }
 @media (max-width: 380px) { #nav { left: 8px; right: 8px; } .nav-btn { font-size: .62rem; } }

@@ -54,6 +54,10 @@ Data lives in the browser on each device. Your laptop and phone do **not** sync 
 
 Settings → **Language · Wika** (also on the welcome screen): English or **Tagalog (Taglish)**. The whole interface switches, including dates in Filipino, coaching tips and insights. Feed cards, stories, exercise how-tos and health articles are still in English for now; they can be translated in batches by adding entries to `js/i18n-tl.js`.
 
+## Getting around
+
+On a phone the bottom bar keeps the four tabs you use every day: **Today**, **Habits**, **Focus** and **Money**. Tap **More** for **Time**, **Feed**, **Me**, **Grow** and Settings. On a laptop the side rail has room, so it shows every tab.
+
 ## Look & feel
 
 Settings → **Appearance**: Auto / Dark / Light mode and four accent colors (Sunrise, Ocean, Aurora, Forest). The Today screen opens with a smart **Next up** card that always shows the single most useful thing to do right now.
