@@ -1403,3 +1403,63 @@ a.gc-row:active { opacity: .7; }
 .gc-link { display: flex; align-items: center; gap: 6px; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
 details.card > summary { cursor: pointer; }
 details.card code { word-break: break-all; }
+
+/* Calendar page: day strip, day timeline, week list (Google event colors via --ev) */
+.cal-status { margin-top: 2px; }
+.cal-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 14px -2px 4px; padding: 2px; scroll-snap-type: x proximity; }
+.cal-strip::-webkit-scrollbar { display: none; }
+.cal-chip { flex: none; width: 52px; display: grid; justify-items: center; gap: 2px; padding: 8px 0 7px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); scroll-snap-align: center; transition: transform .2s var(--spring), background .2s; }
+.cal-chip span { font-size: .68rem; font-weight: 650; text-transform: uppercase; letter-spacing: .3px; }
+.cal-chip strong { font-size: 1.15rem; color: var(--text); line-height: 1.1; }
+.cal-chip i { display: flex; gap: 3px; height: 6px; }
+.cal-chip i b { width: 6px; height: 6px; border-radius: 50%; background: var(--ev); }
+.cal-chip.today span { color: var(--accent-text); }
+.cal-chip.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.cal-chip.on strong, .cal-chip.on span { color: var(--accent-ink); }
+.cal-chip.on i b { box-shadow: 0 0 0 1.5px var(--accent); }
+.cal-chip:active { transform: scale(.95); }
+.cal-dayhead { margin: 14px 2px 8px; gap: 10px; align-items: center; }
+.cal-alldays { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cal-allday { padding: 6px 10px; border-radius: 10px; font-size: .8rem; font-weight: 650; text-align: left; color: var(--text); background: color-mix(in srgb, var(--ev) 22%, var(--surface)); border-left: 3px solid var(--ev); }
+.cal-grid-card { padding: 10px 10px 12px 0; position: relative; }
+.cal-grid { position: relative; margin-top: 6px; }
+.cal-hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.cal-hour span { position: absolute; top: -8px; left: 0; width: 46px; padding-right: 8px; text-align: right; font-size: .66rem; color: var(--faint); background: var(--surface); }
+.cal-lane { position: absolute; inset: 0 0 0 50px; }
+.cal-ev { position: absolute; overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding: 4px 7px; border-radius: 9px; text-align: left; color: var(--text);
+  background: color-mix(in srgb, var(--ev) 24%, var(--surface)); border-left: 3px solid var(--ev); box-shadow: 0 1px 0 var(--line); transition: transform .15s var(--ease); }
+.cal-ev strong { font-size: .78rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev span { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev.deep { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.cal-ev.local { border: 1.5px dashed var(--accent); border-left-width: 3px; border-left-style: solid; }
+.cal-ev.clash { box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 70%, transparent); }
+.cal-ev:active, .cal-allday:active, .cal-slot:active { transform: scale(.98); }
+.cal-slot { position: absolute; left: 2px; right: 2px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent-text); font-size: .75rem; font-weight: 650; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cal-now { position: absolute; left: -6px; right: 0; height: 2px; background: var(--bad); border-radius: 2px; pointer-events: none; z-index: 2; }
+.cal-now::before { content: ""; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+.cal-empty { position: absolute; top: 40%; left: 50px; right: 0; text-align: center; pointer-events: none; }
+.cal-warn { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; padding: 12px 14px; margin-bottom: 10px; font-size: .82rem; color: var(--text);
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }
+.cal-warn .i { color: var(--amber); flex: none; margin-top: 1px; }
+.cal-week { display: grid; gap: 8px; }
+.cal-wrow { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 12px 14px; color: inherit; }
+.cal-wrow.today { border-color: var(--accent-line); }
+.cal-wdate { width: 38px; flex: none; display: grid; justify-items: center; }
+.cal-wdate span { font-size: .66rem; font-weight: 650; text-transform: uppercase; color: var(--muted); }
+.cal-wdate strong { font-size: 1.2rem; line-height: 1.1; }
+.cal-wrow.today .cal-wdate span { color: var(--accent-text); }
+.cal-wbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal-mini { display: block; font-size: .8rem; padding-left: 8px; border-left: 3px solid var(--ev); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-mini b { font-weight: 700; color: var(--muted); font-size: .72rem; margin-right: 2px; }
+.cal-bar { position: relative; height: 6px; margin-top: 4px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.cal-bar i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--ev); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 12px; }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--ev); }
+.cal-legend i.deep { background: var(--accent); }
+.cal-dayhead .icon-btn:first-child .i { transform: rotate(-90deg); }
+.cal-dayhead .icon-btn:last-child .i { transform: rotate(90deg); }
+.cal-dayhead .icon-btn[disabled] { opacity: .3; }
+.cal-sheet-t { padding-left: 10px; border-left: 4px solid var(--ev); }
+.gc-clash-card { display: flex; gap: 8px; align-items: flex-start; color: var(--text); background: color-mix(in srgb, var(--amber) 12%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }

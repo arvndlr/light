@@ -19,7 +19,7 @@ export const SCOPE_READ = 'https://www.googleapis.com/auth/calendar.events.owned
 export const SCOPE_WRITE = 'https://www.googleapis.com/auth/calendar.events.owned';
 export const DAYS_AHEAD = 14;
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-const FIELDS = 'id,status,summary,location,htmlLink,start,end,extendedProperties/private';
+const FIELDS = 'id,status,summary,location,htmlLink,colorId,start,end,extendedProperties/private';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const TOKEN_KEY = 'light.gcal.token';
 const CLIENT_RE = /^[\w-]+\.apps\.googleusercontent\.com$/;
@@ -59,7 +59,7 @@ export function normalize(items = []) {
     if (allDay ? !DATE_RE.test(e || '') || e <= s : isNaN(Date.parse(e)) || Date.parse(e) < Date.parse(s)) e = allDay ? addDays(s, 1) : s;
     out.push({
       id: String(x.id || ''), t: String(x.summary || '').trim().slice(0, 200) || '(No title)', loc: String(x.location || '').trim().slice(0, 200),
-      link: safeLink(x.htmlLink), allDay, s, e, light: x.extendedProperties?.private?.lightBlock || null,
+      link: safeLink(x.htmlLink), allDay, s, e, light: x.extendedProperties?.private?.lightBlock || null, c: EVENT_COLORS[x.colorId] ? String(x.colorId) : '',
     });
   }
   return out;
@@ -99,7 +99,11 @@ export function agenda(from = today(), n = DAYS_AHEAD, events = S.gcal?.events |
   const days = [];
   for (let i = 0; i < n; i++) {
     const k = addDays(from, i);
-    const g = eventsOn(k, events).map((ev) => ({ kind: 'g', ...ev }));
+    const g = eventsOn(k, events).map((ev) => {
+      // A deep work block that's already on Google still warns about meetings it overlaps.
+      const b = ev.light && !ev.allDay ? (S.schedule || []).find((x) => x.id === ev.light) : null;
+      return { kind: 'g', ...ev, ...(b ? { clash: clashes(b, k, events) } : {}) };
+    });
     const light = deepBlocksOn(k).filter((b) => !eventForBlock(b, events))
       .map((b) => { const s = minutesOf(b.start); return { kind: 'light', b, s, e: Math.min(1440, s + blockMins(b)), clash: clashes(b, k, events) }; });
     const items = [...g, ...light].sort((x, y) => (!!y.allDay - !!x.allDay) || x.s - y.s);
@@ -119,6 +123,51 @@ export function blockToEvent(b, tz = timeZone()) {
     transparency: 'opaque',
     extendedProperties: { private: { lightBlock: String(b.id) } },
   };
+}
+
+// ---------- Calendar page layout (pure) ----------
+/** Google Calendar's own event colors (colorId → hex). Events without one take the default blue. */
+export const EVENT_COLORS = {
+  1: '#7986cb', 2: '#33b679', 3: '#8e24aa', 4: '#e67c73', 5: '#f6bf26', 6: '#f4511e', 7: '#039be5', 8: '#616161', 9: '#3f51b5', 10: '#0b8043', 11: '#d50000',
+};
+export const DEFAULT_COLOR = '#039be5';
+export const colorOf = (ev) => EVENT_COLORS[ev?.c] || DEFAULT_COLOR;
+
+/**
+ * Side-by-side columns for overlapping items in a day timeline (like Google Calendar).
+ * items: [{ s, e }] in minutes. Returns new objects with col (0-based) and cols (columns in its overlap group).
+ */
+export function layoutDay(items) {
+  const sorted = items.map((x, i) => ({ ...x, _i: i })).sort((a, b) => a.s - b.s || b.e - a.e);
+  const out = [];
+  let group = [], colsEnd = [], groupEnd = -1;
+  const close = () => { for (const x of group) x.cols = colsEnd.length; out.push(...group); group = []; colsEnd = []; };
+  for (const x of sorted) {
+    const e = Math.max(x.e, x.s + 15); // very short items still need room
+    if (group.length && x.s >= groupEnd) close();
+    let col = colsEnd.findIndex((end) => end <= x.s);
+    if (col < 0) { col = colsEnd.length; colsEnd.push(e); } else colsEnd[col] = e;
+    group.push({ ...x, col });
+    groupEnd = Math.max(groupEnd, e);
+    if (group.length === 1) groupEnd = e;
+  }
+  if (group.length) close();
+  return out.sort((a, b) => a._i - b._i).map(({ _i, ...x }) => x);
+}
+
+/** Free stretches of at least min minutes between from and to (minutes), around timed items [{ s, e }]. */
+export function freeGaps(items, from, to, min = 50) {
+  const busy = items.filter((x) => !x.allDay && x.e > from && x.s < to).map((x) => [Math.max(from, x.s), Math.min(to, x.e)]).sort((a, b) => a[0] - b[0]);
+  const gaps = [];
+  let t = from;
+  for (const [s, e] of busy) { if (s - t >= min) gaps.push({ s: t, e: s }); t = Math.max(t, e); }
+  if (to - t >= min) gaps.push({ s: t, e: to });
+  return gaps;
+}
+
+/** Everything on day k for the timeline: Google events and Light's deep work blocks that aren't on Google yet. */
+export function dayItems(k, events = S.gcal?.events || []) {
+  return agenda(k, 1, events)[0]?.items || [];
 }
 
 // ---------- Sign-in (Google Identity Services, token flow) ----------

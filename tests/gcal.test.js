@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { replaceState, migrate, DEFAULTS, S } from '../js/store.js';
 import {
   normalize, spanOn, eventsOn, agenda, clashes, eventForBlock, blockToEvent, safeLink, validClientId, clientId, connected, hasToken,
-  connect, disconnect, errorText, gcal, SCOPE_READ, SCOPE_WRITE,
+  connect, disconnect, errorText, gcal, SCOPE_READ, SCOPE_WRITE, layoutDay, freeGaps, colorOf, dayItems, EVENT_COLORS, DEFAULT_COLOR,
 } from '../js/gcal.js';
 import { planDeepBlock } from '../js/deep.js';
 import { today, addDays, parseKey } from '../js/util.js';
@@ -131,4 +131,37 @@ test('disconnect forgets the copy and the links on blocks, but keeps the blocks'
 
 test('every error has a plain message', () => {
   for (const c of ['shell', 'noclient', 'offline', 'load', 'blocked', 'closed', 'denied', 'scope', 'disabled', 'auth', 'net', 'api', 'other']) assert.ok(errorText({ code: c }).length > 10, c);
+});
+
+test('calendar layout: overlapping events sit side by side, others get the full width', () => {
+  const l = layoutDay([{ s: 540, e: 600 }, { s: 570, e: 630 }, { s: 600, e: 660 }, { s: 700, e: 720 }]);
+  assert.deepEqual(l.map((x) => [x.col, x.cols]), [[0, 2], [1, 2], [0, 2], [0, 1]]);
+  assert.deepEqual(layoutDay([]), []);
+  const three = layoutDay([{ s: 600, e: 700 }, { s: 600, e: 700 }, { s: 600, e: 700 }]);
+  assert.deepEqual(three.map((x) => x.col).sort(), [0, 1, 2]);
+  assert.ok(three.every((x) => x.cols === 3));
+});
+
+test('free time: gaps long enough for deep work, ignoring all-day events', () => {
+  const items = [{ s: 540, e: 600 }, { s: 700, e: 760 }, { allDay: true, s: 0, e: 1440 }];
+  assert.deepEqual(freeGaps(items, 480, 1020, 50), [{ s: 480, e: 540 }, { s: 600, e: 700 }, { s: 760, e: 1020 }]);
+  assert.deepEqual(freeGaps(items, 480, 1020, 120), [{ s: 760, e: 1020 }]);
+  assert.deepEqual(freeGaps([{ s: 400, e: 1100 }], 480, 1020), []);
+});
+
+test('event colors follow Google Calendar, with a default blue', () => {
+  const [a, b, c] = normalize([{ ...ev('a', T, 9, 10), colorId: '11' }, ev('b', T, 9, 10), { ...ev('c', T, 9, 10), colorId: '99' }]);
+  assert.equal(colorOf(a), EVENT_COLORS[11]);
+  assert.equal(colorOf(b), DEFAULT_COLOR);
+  assert.equal(colorOf(c), DEFAULT_COLOR, 'unknown color ids fall back');
+});
+
+test('one day for the timeline: events and Light-only deep work, with clashes', () => {
+  const b = planDeepBlock({ date: T, start: '09:30', mins: 50, title: 'Slides' });
+  gcal().events = normalize([ev('m', T, 9, 10)]);
+  const items = dayItems(T);
+  assert.deepEqual(items.map((x) => x.kind), ['g', 'light']);
+  assert.equal(items[1].b.id, b.id);
+  assert.equal(items[1].clash[0].id, 'm');
+  assert.deepEqual(dayItems(addDays(T, 1)), []);
 });

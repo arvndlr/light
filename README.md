@@ -70,7 +70,9 @@ Settings → **Add reminders to my calendar** downloads a calendar file with dai
 
 Under **More → Calendar** (in the side rail on a laptop, and from the Focus tab's "Google Calendar" button) you can connect your Google Calendar:
 
-- See the next 14 days of your **main Google calendar** next to the deep work you book in Light. Tap an event to open it in Google Calendar.
+- **Day view**: swipe through the next 14 days on the date strip (dots show each day's event colors), and see the day as a timeline with **colored event cards** in your Google Calendar colors, all-day events on top, a red line for now, and your deep work blocks beside your events (a dashed card means it's in Light only). The first free stretch long enough for deep work today or tomorrow shows as **Free until … · Book deep work**.
+- **Week view**: the next 7 days (or the 7 after), each with its events and a bar of how busy it is from 6 AM to midnight. Tap a day to open it.
+- Tap any event for its details and **Open in Google Calendar**; tap a deep work block to start it or add it to Google. The gear button holds the account, the auto-add switch and Disconnect.
 - A booked deep work block that **overlaps** a meeting or class says so, on the Calendar page and on the Focus tab.
 - **Add deep work to Google Calendar**: when you book a block, tick "Also add it to my Google Calendar" (on by default once connected), or tap **Add to Google** on a block later. It shows up as "Deep work: …" in your own time zone.
 - The shutdown ritual's "Check tomorrow's calendar" step shows tomorrow's first event.
