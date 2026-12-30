@@ -40,7 +40,7 @@ import {
 } from './gcal.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.18.0';
+const APP_VERSION = '3.18.1';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -201,7 +201,6 @@ function openMoreTabs() {
     <span class="mt-ic">${icon(ic, 22)}</span><strong>${n}</strong><span class="tiny muted">${MORE_INFO[id]}</span></button>`;
   openModal(`<div class="row between"><h2 data-i18n-skip>${moreLabel()}</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
     <div class="more-grid">${moreTabs(simple()).map(tile).join('')}</div>
-    ${simple() ? `<p class="tiny muted more-hint">Time, Feed, Me and Grow are tucked away to keep Light simple. Your data there is safe. Turn on “Show more features” in Settings to bring them back.</p>` : ''}
     <button class="btn ghost more-settings" data-act="settings">${icon('settings', 16)}Settings</button>`, { label: 'More pages' });
 }
 
@@ -878,7 +877,7 @@ function viewTime() {
 
   return `
   <h1>Time</h1>
-  <p class="muted small">Everyone gets 24 hours. Spend them like money — invest them.</p>
+  <p class="muted small">${simple() ? 'Plan your day and see where your hours go.' : 'Everyone gets 24 hours. Spend them like money — invest them.'}</p>
   <div class="card time-hero" style="margin-top:16px">
     <div class="row between"><div class="small muted">${icon('clock', 15)} ${dayName(dk, k)} · your 24 hours</div></div>
     <div class="big-num money-cash">${fmtHM(kindsDay.invest)} <span class="small muted">invested</span></div>
@@ -905,7 +904,7 @@ function viewTime() {
       : '<div class="empty">Add your schedule and in a day or two you’ll see where your hours go.</div>'}
   </div>
 
-  <div class="sec"><h2>💡 Insights</h2><span class="muted small">${ins.length ? 'from your last 7 days' : ''}</span></div>
+  ${simple() ? '' : `<div class="sec"><h2>💡 Insights</h2><span class="muted small">${ins.length ? 'from your last 7 days' : ''}</span></div>
   <div class="card">${ins.length ? ins.map((x) => `<div class="leak sev-${x.sev === 1 ? 'ok' : x.sev}"><span class="leak-ic" aria-hidden="true">${ico(x.ic, 18)}</span><span class="small">${x.t}</span></div>`).join('')
     : '<div class="small muted">Log at least 2 days and Light will tell you how you use your day — your time leaks, your best hours and how you compare to last week.</div>'}</div>
 
@@ -921,7 +920,7 @@ function viewTime() {
       <div class="tiny muted">You become ${esc(p.ident)}${p.mastery && p.mastery <= 40 ? ` · mastery (10,000 h) in about ${p.mastery} years` : ''}.</div></div>`; }).join('')}
     ${fut.drainMin >= 15 ? `<div class="path drain"><strong class="small">${ico('⚠️', 16)} Time leaks cost you ${fut.drainDays} full days a year</strong>
       ${fut.swap ? `<div class="tiny muted" style="margin-top:4px">Swap half of it for learning and you gain ${fut.swap} hours of growth a year.</div>` : ''}</div>` : ''}
-  </div>`}`;
+  </div>`}`}`;
 }
 
 function blockForm(b, dk) {
@@ -1688,7 +1687,7 @@ function viewMe() {
   return `
   <div class="me-head">
     <div class="me-avatar" aria-hidden="true">${esc((S.profile?.name || '?').trim().charAt(0).toUpperCase())}</div>
-    <div class="grow"><h1>${esc(S.profile?.name || 'Me')}</h1><div class="small muted">Level ${lvl} · ${titleOf(lvl)}</div></div>
+    <div class="grow"><h1>${esc(S.profile?.name || 'Me')}</h1>${simple() ? '' : `<div class="small muted">Level ${lvl} · ${titleOf(lvl)}</div>`}</div>
   </div>
   ${sentence ? `<p class="me-sentence">${esc(sentence)}</p>` : ''}
   <div class="seg me-seg" role="tablist" aria-label="Me sections">${ME_TABS.map(([id, ic, n]) => `<button role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}" data-act="me-tab" data-v="${id}">${icon(ic, 15)}${n}</button>`).join('')}</div>
@@ -1732,9 +1731,9 @@ function meWho() {
     ${f.drags.length ? `<div class="tiny muted" style="margin:12px 0 8px">Surprisingly, your mood is lower when…</div>${f.drags.map((x) => `<div class="leak sev-2"><span class="leak-ic" aria-hidden="true">${ico(x.ic, 18)}</span><span class="small grow">${x.t}</span><strong class="small" style="color:var(--bad)">${x.lift}</strong></div>`).join('')}` : ''}
     ${f.best ? `<div class="tiny muted" style="margin-top:12px">Best day of your week: <strong>${f.best}</strong> · hardest: <strong>${f.worst}</strong></div>` : ''}`}</div>
 
-  <div class="sec"><h2>🧩 Know yourself</h2><span class="muted small">last 30 days</span></div>
+  ${simple() ? '' : `<div class="sec"><h2>🧩 Know yourself</h2><span class="muted small">last 30 days</span></div>
   <div class="card"><div class="small muted" style="margin-bottom:8px">Bad-habit days</div>${ins.slipCounts.map(({ h, n: c }) => `<div class="bar-row"><span class="small bar-lbl">${ico(h.ic, 16)} ${h.name}</span><span class="bar"><i style="width:${(c / Math.max(1, keys.length)) * 100}%;background:var(--bad)"></i></span><span class="small bar-val">${c} day${c === 1 ? '' : 's'}</span></div>`).join('')}</div>
-  <div class="card">${ins.lines.map((t) => `<div class="insight small">${t}</div>`).join('')}</div>`;
+  <div class="card">${ins.lines.map((t) => `<div class="insight small">${t}</div>`).join('')}</div>`}`;
 }
 
 function meFuture() {
@@ -1840,15 +1839,15 @@ function viewStats() {
   <div class="grid g3" style="margin-top:16px">${DOMAINS.map((d) => { const v = dAvg(sc, d.id), pv = dAvg(ps, d.id); return `<button class="card ring-card ${UI.domain === d.id ? 'sel' : ''}" style="--sel:${d.hex}" data-act="domain" data-v="${d.id}" aria-pressed="${UI.domain === d.id}">${ring(v, d.color, 64, 7, v)}<div class="small">${d.ic} ${d.name}</div>${pv != null ? `<div class="tiny">${trendTag(v - pv)}</div>` : ''}</button>`; }).join('')}</div>
   <div class="card"><div class="row between"><strong>${domInfo.name} score</strong>${dom !== 'overall' ? '<button class="btn sm ghost" data-act="domain" data-v="overall">Show overall</button>' : '<span class="tiny muted">Tap an area above</span>'}</div>${lineChart(pts, { color: domInfo.hex, label: `${domInfo.name} score over ${n} days` })}</div>`}
 
-  <div class="sec"><h2>🗓️ Your year in light</h2><span class="tiny muted">daily Life Score</span></div>
+  ${simple() ? '' : `<div class="sec"><h2>🗓️ Your year in light</h2><span class="tiny muted">daily Life Score</span></div>
   <div class="card">${heatmap(heatmapKeys(26), (k) => scores(k)?.overall ?? null)}
-    <div class="legend" style="margin-top:8px"><span>Less</span>${[0, 1, 2, 3, 4, 5].map((n) => `var(--heat-${n})`).map((c) => `<i style="background:${c}"></i>`).join('')}<span>More</span></div></div>
+    <div class="legend" style="margin-top:8px"><span>Less</span>${[0, 1, 2, 3, 4, 5].map((n) => `var(--heat-${n})`).map((c) => `<i style="background:${c}"></i>`).join('')}<span>More</span></div></div>`}
 
   <div class="sec"><h2>🗓️ Weekly reviews</h2><button class="btn sm" data-act="open-weekly">${S.reviews[weekStart(today())] ? 'Edit this week' : 'Do review'}</button></div>
   <div class="card">${reviews.length ? reviews.map(([wk, r]) => `<div class="insight small" style="border-left-color:var(--gold)"><strong>Week of ${fmtDate(wk, { month: 'short', day: 'numeric' })}</strong>${r.avg != null ? ` · score ${r.avg}` : ''}${r.focusHabit ? ` · focus: ${esc(r.focusHabit)}` : ''}${r.proud ? `<br>🏆 ${esc(r.proud)}` : ''}${r.nextWeek ? `<br>➡️ ${esc(r.nextWeek)}` : ''}</div>`).join('') : '<div class="empty">Weekly reviews turn data into direction. Do your first one this weekend.</div>'}</div>
 
-  <div class="sec"><h2>⏱️ Focused work</h2><span class="muted small">goal ${deepGoal()} min/day</span></div>
-  <div class="card">${barChart(focusPts, { color: 'var(--accent)', target: deepGoal(), fmt: (v) => v + ' min', label: 'Focused minutes, last 14 days' })}</div>
+  ${simple() ? '' : `<div class="sec"><h2>⏱️ Focused work</h2><span class="muted small">goal ${deepGoal()} min/day</span></div>
+  <div class="card">${barChart(focusPts, { color: 'var(--accent)', target: deepGoal(), fmt: (v) => v + ' min', label: 'Focused minutes, last 14 days' })}</div>`}
   <div class="sec"><h2>😴 Sleep</h2><span class="muted small">goal ${st.sleepTarget}h</span></div>
   <div class="card">${barChart(sleepPts, { color: 'var(--blue)', target: st.sleepTarget, max: Math.max(10, st.sleepTarget + 2), fmt: (v) => v + 'h', label: 'Sleep hours, last 14 days' })}</div>
   <div class="sec"><h2>💧 Water</h2><span class="muted small">goal ${st.waterTarget} glasses</span></div>
@@ -1896,12 +1895,12 @@ function viewGrow() {
   const body = { fitness: growFitness, health: growHealth, comedy: growComedy, eq: growEQ, glow: growGlow, freedom: growFreedom, journal: growJournal, badges: growBadges }[UI.grow]();
   const stat = (ic, v, l, tab) => `<button class="gstat" data-act="growtab" data-v="${tab}"><span class="hstat-ic">${icon(ic, 16)}</span><strong>${v}</strong><span>${l}</span></button>`;
   return `<header class="page-head"><h1>Grow</h1><p class="muted small">${esc(meta.sub)}</p></header>
-  <div class="grow-stats">
+  ${simple() ? '' : `<div class="grow-stats">
     ${stat('mic', S.jokes.length, 'jokes', 'comedy')}
     ${stat('heart', refl, 'reflections', 'eq')}
     ${stat('dumbbell', S.workouts.filter((w) => !w.partial).length, 'workouts', 'fitness')}
     ${stat('trophy', `${got}/${BADGES.length}`, 'badges', 'badges')}
-  </div>
+  </div>`}
   <div class="grow-tabs" role="tablist" aria-label="Grow sections">${GROW_TABS.map((id) => { const m = GROW_META[id]; return `<button role="tab" aria-selected="${UI.grow === id}" class="gt ${UI.grow === id ? 'on' : ''}" style="--tint:${m.tint}" data-act="growtab" data-v="${id}">${icon(m.ic, 16)}${m.n}</button>`; }).join('')}</div>
   <div class="grow-body">${body}</div>`;
 }
@@ -1986,7 +1985,7 @@ function growHealth() {
   <div class="card">${IMMUNITY.map(li).join('')}</div>
   ${secH('📝', 'Asthma basics')}
   <div class="card">${ASTHMA_BASICS.map(li).join('')}</div>
-  ${secH('🧭', 'Know your triggers', '<span class="tiny muted">notice which ones affect you</span>')}
+  ${simple() ? '' : `${secH('🧭', 'Know your triggers', '<span class="tiny muted">notice which ones affect you</span>')}
   <div class="grid trig-grid">${TRIGGERS.map((x) => `<div class="card trig"><span class="trig-e" aria-hidden="true">${x.ic}</span><strong class="small">${esc(x.t)}</strong><span class="tiny muted">${esc(x.b)}</span></div>`).join('')}</div>
   ${secH('🏃', 'Exercising with asthma')}
   <div class="card"><ul class="g-list">${EXERCISE_TIPS.map((t) => listItem('check', esc(t), 'good')).join('')}</ul>
@@ -1996,7 +1995,7 @@ function growHealth() {
     <section>${secH('🚫', 'Eat less')}<div class="card"><ul class="g-list">${FOODS.less.map((t) => listItem('ban', esc(t), 'bad')).join('')}</ul></div></section>
   </div>
   ${secH('💡', 'Myths vs facts')}
-  <div class="card acc">${MYTHS.map((x) => `<details><summary>Myth: ${esc(x.m)}</summary><p class="small"><strong>Fact:</strong> ${esc(x.f)}</p></details>`).join('')}</div>
+  <div class="card acc">${MYTHS.map((x) => `<details><summary>Myth: ${esc(x.m)}</summary><p class="small"><strong>Fact:</strong> ${esc(x.f)}</p></details>`).join('')}</div>`}
   <div class="card soft small muted" style="--tint:var(--cyan)">${icon('heart', 16)} ${esc(DISCLAIMER)}${st.asthma ? ` <button class="btn sm ghost" data-act="asthma-off">Turn off asthma tracking</button>` : ''}</div>`;
 }
 // ---------- Guided breathing exercise ----------
@@ -2535,7 +2534,7 @@ let installEvt = null;
 /** Settings switch for simple mode. On = every page and card; off (the default) = only the everyday essentials. */
 function moreFeaturesBtn() {
   const on = !simple();
-  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Time, Feed, Me, Grow, levels, quests, guides and charts. Leave it off to keep Light simple. Nothing is deleted either way.</span></span></button>`;
+  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Levels, quests, guides, extra cards and charts. Leave it off to keep Light simple. Nothing is deleted either way.</span></span></button>`;
 }
 function openSettings() {
   const st = S.settings, p = S.profile, bk = backupInfo();

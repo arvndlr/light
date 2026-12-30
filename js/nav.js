@@ -19,10 +19,12 @@ export const MORE_INFO = {
 };
 
 /**
- * Simple mode (Settings → "Show more features" off, the default): these pages are tucked away.
+ * Simple mode (Settings → "Show more features" off, the default): pages listed here would be tucked away.
+ * Arvin still wants Time, Feed, Me and Grow under More, so no page is tucked away for now;
+ * simple mode only trims the cards inside the pages.
  * Nothing is deleted. Their data stays, and turning the setting on brings them back.
  */
-export const EXTRA_TABS = ['time', 'feed', 'me', 'grow'];
+export const EXTRA_TABS = [];
 /** Pages shown in a mode: every page, or every page but the extras in simple mode. */
 export const shownTabs = (simple) => TABS.filter(([id]) => !simple || !EXTRA_TABS.includes(id));
 /** What the More sheet lists in a mode. */

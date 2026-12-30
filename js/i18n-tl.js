@@ -569,15 +569,15 @@ patterns.unshift(
 
 // ---- Simple mode
 Object.assign(dict, {
-  'Time, Feed, Me and Grow are tucked away to keep Light simple. Your data there is safe. Turn on “Show more features” in Settings to bring them back.': 'Nakatago muna ang Time, Feed, Me at Grow para simple ang Light. Ligtas ang data mo roon. I-on ang “Show more features” sa Settings para bumalik sila.',
   'Nothing else needs you right now.': 'Wala nang kailangang gawin sa ngayon.',
   'Your focus block is on now': 'Ngayon na ang focus block mo',
   'Tick each one when it’s done. Missing once is normal; just never miss twice.': 'I-tick ang bawat isa kapag tapos na. Normal ang ma-miss nang isang beses; huwag lang dalawang beses.',
   'See your week and pick one thing to improve.': 'Tingnan ang linggo mo at pumili ng isang bagay na pagbubutihin.',
   'Show more features': 'Ipakita ang iba pang features',
-  'Time, Feed, Me, Grow, levels, quests, guides and charts. Leave it off to keep Light simple. Nothing is deleted either way.': 'Time, Feed, Me, Grow, levels, quests, guides at charts. Iwanang naka-off para simple ang Light. Walang nabubura alinman ang piliin mo.',
+  'Levels, quests, guides, extra cards and charts. Leave it off to keep Light simple. Nothing is deleted either way.': 'Levels, quests, guides, extra cards at charts. Iwanang naka-off para simple ang Light. Walang nabubura alinman ang piliin mo.',
   'Simple mode on. Extras are tucked away.': 'Simple mode na. Nakatago muna ang extras.',
   'All features are back.': 'Bumalik na ang lahat ng features.',
+  'Plan your day and see where your hours go.': 'I-plano ang araw mo at tingnan kung saan napupunta ang oras mo.',
   'More settings': 'Iba pang settings', 'Quick log': 'Mabilis na log', 'Done · tap to edit': 'Tapos · i-tap para i-edit', 'Edit': 'I-edit',
 });
 patterns.unshift(
