@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ system splash: Light's L and dot on the night sky, then the page's own splash takes over. -->
+    <!-- Android 12+ system splash: Light's rising sun on the night sky, then the page's own splash takes over. -->
     <style name="LightTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>

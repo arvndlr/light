@@ -21,7 +21,7 @@ defs = re.search(r'<defs>.*?</defs>', src, re.S).group(0)
 body = src.split('</defs>', 1)[1].rsplit('</svg>', 1)[0]
 tiles = '\n'.join(l for l in body.splitlines() if 'rx="116"' in l)          # background + glow
 mark = '\n'.join(l for l in body.splitlines() if l.strip() and 'rx="116"' not in l and '<title>' not in l)
-CX, CY = 256, 256  # visual centre of the mark
+CX, CY = 256, 282  # visual centre of the mark (sun, horizon, reflections and stars)
 
 
 def svg(inner, extra_defs=''):
@@ -39,7 +39,7 @@ variants = {
     'fg': svg(scaled(0.7)),                              # Android adaptive foreground (transparent)
     'bg': svg(full_bg),                                  # Android adaptive background
     # Themed icon: one flat colour, so the soft halo around the dot is left out.
-    'mono': svg(scaled(0.7, re.sub(r'(fill|stroke)="url\(#\w+\)"', r'\1="#ffffff"', '\n'.join(l for l in mark.splitlines() if 'class="halo"' not in l)))),
+    'mono': svg(scaled(0.7, re.sub(r'(fill|stroke)="(url\(#\w+\)|#[0-9a-fA-F]{3,6})"', r'\1="#ffffff"', '\n'.join(l for l in mark.splitlines() if 'class="halo"' not in l)))),
     'splash': svg(scaled(0.86)),
     'apple': svg(full_bg + scaled(0.92)),                # iOS home screen (iOS rounds the corners)                         # Android 12+ splash icon (transparent)
 }
