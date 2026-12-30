@@ -40,7 +40,7 @@ import {
 } from './gcal.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.18.1';
+const APP_VERSION = '3.18.2';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -290,11 +290,11 @@ function nextUp() {
   if (S.timer) return null;
   if (!d.morning && h < 14) return { ic: '🌅', kick: 'Next up', t: 'Morning check-in', s: '10 minutes to set up a great day', act: 'open-morning', cta: 'Start' };
   const nowMin = h * 60 + new Date().getMinutes();
-  if (isShutdownDay(k) && !shutdownDone(k) && nowMin >= minutesOf(shutdownTime()) && h < 22) return { ic: '🌇', kick: 'End the workday', t: 'Shutdown ritual', s: 'Close open loops, plan tomorrow, then stop thinking about work', act: 'tab', tab: 'focus', cta: 'Open' };
-  if (h >= 18 && !d.evening) return { ic: '🌙', kick: 'Next up', t: 'Evening check-in', s: 'Close the day honestly · up to 200 XP', act: 'open-evening', cta: 'Start' };
+  if (isShutdownDay(k) && !shutdownDone(k) && nowMin >= minutesOf(shutdownTime()) && h < 22) return { ic: '🌇', kick: 'End the workday', t: 'Shutdown ritual', s: 'Close open loops and plan tomorrow', act: 'tab', tab: 'focus', cta: 'Open' };
+  if (h >= 18 && !d.evening) return { ic: '🌙', kick: 'Next up', t: 'Evening check-in', s: simple() ? 'Close the day honestly' : 'Close the day honestly · up to 200 XP', act: 'open-evening', cta: 'Start' };
   const p = d.morning?.priorities?.find((x) => x.t?.trim() && !x.done);
   if (p && h < 20) return { ic: '🎯', kick: 'Focus on', t: p.t, s: 'Start a focus session and protect it', act: 'focus', cta: 'Focus' };
-  if ((d.water || 0) < st.waterTarget) return { ic: '💧', kick: 'Quick win', t: `Drink a glass of water (${d.water || 0}/${st.waterTarget})`, s: '+5 XP · takes 30 seconds', act: 'water+', cta: '+1' };
+  if ((d.water || 0) < st.waterTarget) return { ic: '💧', kick: 'Quick win', t: `Drink a glass of water (${d.water || 0}/${st.waterTarget})`, s: simple() ? 'Takes 30 seconds' : '+5 XP · takes 30 seconds', act: 'water+', cta: '+1' };
   if (simple()) return { ic: '✨', kick: 'All caught up', t: 'You’re winning today', s: 'Nothing else needs you right now.' };
   if (h >= 20 && hygRatio(d, 'hygPM') < 1) return { ic: '🪥', kick: 'Wind down', t: 'Night routine', s: 'Look after future-you', act: 'hyg-pm', cta: 'Open' };
   if (!jokesOn(k) && !d.evening?.funny) return { ic: '😂', kick: 'Comedy rep', t: 'Write one joke today', s: daily(C.comedy).p, act: 'go-comedy', cta: 'Write' };
@@ -566,7 +566,7 @@ function balanceCard(k) {
     <div class="row between"><div class="small muted">${icon('trending', 15)} Balance over time</div>
       <span class="small bal-diff ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : ''}${diff ? cur(diff) : 'No change'}</span></div>
     <div class="seg mini bal-seg" role="tablist" aria-label="Chart range">${BAL_RANGES.map(([v, n]) => `<button type="button" role="tab" aria-selected="${days === v}" class="${days === v ? 'on' : ''}" data-act="m-range" data-v="${v}">${n}</button>`).join('')}</div>
-    ${none ? '<div class="empty">Add records or set your balance to see how your money moves over time.</div>'
+    ${none ? '<div class="empty">No records yet.</div>'
       : areaChart(pts, { color, fmt: curShort, id: 'bal', label: `Balance over the last ${days} days` })}
     ${none ? '' : `<div class="grid g3 money-3 bal-stats">
       <div><div class="tiny muted">Lowest</div><strong class="small">${cur(lo.v)}</strong><div class="tiny muted">${fmtDate(lo.k, { month: 'short', day: 'numeric' })}</div></div>
@@ -605,7 +605,7 @@ function viewMoney() {
     <div class="row between"><div class="small muted">${icon('wallet', 15)} Money you have</div>
       <button class="btn sm ghost" data-act="set-balance">${icon('pen', 14)} ${b.set ? 'Update' : 'Set balance'}</button></div>
     <div class="big-num money-cash ${b.cash < 0 ? 'neg' : ''}">${cur(b.cash)}</div>
-    <div class="tiny muted">Cash, bank & e-wallets${b.set ? '' : ' · set your balance to make this exact'}</div>
+    <div class="tiny muted">Cash, bank & e-wallets</div>
     <div class="grid g3 money-3 money-split">
       <div><div class="tiny muted">Savings</div><strong class="amt-save">${cur(b.savings)}</strong></div>
       <div><div class="tiny muted">You owe</div><strong style="color:${b.owe > 0 ? 'var(--bad)' : 'inherit'}">${cur(b.owe)}</strong></div>
@@ -643,7 +643,7 @@ function viewMoney() {
   ${sm ? '' : addSec}
 
   <div class="sec"><h2>🤝 Loans</h2><span class="muted small">${active.length ? `${active.length} active` : ''}</span></div>
-  <div class="card">${active.length ? active.map(loanCard).join('') : '<div class="small muted">No active loans. Record money you borrowed or lent under Add → Loans, and track every payment until it’s paid off.</div>'}
+  <div class="card">${active.length ? active.map(loanCard).join('') : '<div class="small muted">No active loans.</div>'}
     ${paidOff.length ? `<details class="traps"><summary class="small"><strong>Paid off (${paidOff.length})</strong></summary>${paidOff.map(loanCard).join('')}</details>` : ''}</div>
 
   <div class="sec"><h2>📊 Where it goes</h2></div>
@@ -698,10 +698,10 @@ function addTxForm(k) {
 function openBalance() {
   const b = balances();
   openModal(`<form data-form="balance" novalidate><div class="row between"><h2>💰 Money you have</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
-    <p class="small muted">How much money do you have right now? Add up your wallet, bank accounts and e-wallets (GCash, Maya…). Don’t include savings you track separately.</p>
+    <p class="small muted">Cash, bank and e-wallets, not counting savings.</p>
     <label class="lbl" for="bal-v">Cash on hand now (${esc(S.settings.currency)})</label>
     <input type="number" id="bal-v" inputmode="decimal" step="any" value="${b.set ? b.cash : ''}" placeholder="e.g. 12500" required>
-    <p class="tiny muted" style="margin-top:8px">Your records stay the same — Light adjusts your starting balance so the total matches.</p>
+    <p class="tiny muted" style="margin-top:8px">Your records stay the same.</p>
     <button class="btn primary block" style="margin-top:12px" type="submit">Save balance</button></form>`, { label: 'Money you have' });
   setTimeout(() => $('#bal-v')?.focus(), 50);
 }
@@ -877,7 +877,7 @@ function viewTime() {
 
   return `
   <h1>Time</h1>
-  <p class="muted small">${simple() ? 'Plan your day and see where your hours go.' : 'Everyone gets 24 hours. Spend them like money — invest them.'}</p>
+  <p class="muted small">${simple() ? 'Plan your day.' : 'Everyone gets 24 hours. Spend them like money — invest them.'}</p>
   <div class="card time-hero" style="margin-top:16px">
     <div class="row between"><div class="small muted">${icon('clock', 15)} ${dayName(dk, k)} · your 24 hours</div></div>
     <div class="big-num money-cash">${fmtHM(kindsDay.invest)} <span class="small muted">invested</span></div>
@@ -901,7 +901,7 @@ function viewTime() {
     ${sm.days ? `<div class="tiny muted" style="margin-bottom:8px">Average per day · ${sm.days} ${sm.days === 1 ? 'day' : 'days'} with records</div>
       ${timeBar(sm.kinds)}
       <div style="margin-top:12px">${cats.map(([c, v]) => { const ci = timeCat(c); return `<div class="bar-row"><span class="small bar-lbl">${ico(ci[1], 16)} ${ci[2]}</span><span class="bar"><i style="width:${(v / maxC) * 100}%;background:${KINDS[ci[3]][1]}"></i></span><span class="small bar-val">${fmtHM(v)}</span></div>`; }).join('')}</div>`
-      : '<div class="empty">Add your schedule and in a day or two you’ll see where your hours go.</div>'}
+      : '<div class="empty">No schedule yet.</div>'}
   </div>
 
   ${simple() ? '' : `<div class="sec"><h2>💡 Insights</h2><span class="muted small">${ins.length ? 'from your last 7 days' : ''}</span></div>
@@ -961,8 +961,8 @@ function hbCard(h, k) {
       </button>
       <button class="icon-btn xs hb-edit" data-act="habit-edit" data-id="${h.id}" aria-label="Edit ${esc(h.name)}">${icon('pen', 15)}</button>
     </div>
-    ${miss ? `<div class="hb-warn small">${icon('alert', 15)} <span class="grow">${miss === 'twice' ? 'Missed twice in a row. Start again today, even a small version counts.' : `Missed ${lastDueBefore(h) === addDays(k, -1) ? 'yesterday' : fmtDate(lastDueBefore(h), { weekday: 'long' })}. Do it today so you never miss two in a row.`}${h.mini && due ? `<button class="btn sm hb-mini-btn" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} Two-minute version: ${esc(h.mini)}</button>` : ''}</span></div>` : ''}
-    ${!miss && !done && due && h.mini ? `<button class="hb-mini small" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} <span class="grow">Short on time? Do the two-minute version: <strong>${esc(h.mini)}</strong></span></button>` : ''}
+    ${miss ? `<div class="hb-warn small">${icon('alert', 15)} <span class="grow">${miss === 'twice' ? 'Missed twice. Start again today.' : `Missed ${lastDueBefore(h) === addDays(k, -1) ? 'yesterday' : fmtDate(lastDueBefore(h), { weekday: 'long' })}. Do it today.`}${h.mini && due ? `<button class="btn sm hb-mini-btn" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} Two-minute version: ${esc(h.mini)}</button>` : ''}</span></div>` : ''}
+    ${!miss && !done && due && h.mini ? `<button class="hb-mini small" data-act="habit-mini" data-id="${h.id}">${icon('timer', 14)} <span class="grow">Two-minute version: <strong>${esc(h.mini)}</strong></span></button>` : ''}
     <div class="hb-meta"><span class="hb-streak ${cs ? 'on' : ''}">${icon('flame', 14)} ${streakWord(cs)}</span><span class="tiny muted">Best ${best}${rate != null ? ` · ${rate}% in 30 days` : ''}</span>${x > 1 && !simple() ? `<span class="tiny muted" title="1% better each time you did it this year">${icon('trending', 12)} ${x}× better</span>` : ''}</div>
     ${h.identity ? `<div class="tiny hb-id">${icon('user', 12)} <span><strong>${esc(h.identity)}</strong> · ${v30} ${v30 === 1 ? 'vote' : 'votes'} in 30 days</span></div>` : ''}
     ${hbWeekRow(h)}
@@ -981,7 +981,7 @@ function viewHabits() {
     : `${n - dn} to go today`;
   return `
   <div class="row between page-head"><h1>Habits</h1><button class="btn sm primary" data-act="habit-new">${icon('plus', 15)} Add habit</button></div>
-  <p class="small muted page-sub">${simple() ? 'Tick each one when it’s done. Missing once is normal; just never miss twice.' : 'Tick each one when it\'s done. Every tick is a vote for who you\'re becoming. Missing once is normal; just never miss twice.'}</p>
+  <p class="small muted page-sub">${simple() ? 'Never miss twice.' : 'Tick each one when it\'s done. Every tick is a vote for who you\'re becoming. Missing once is normal; just never miss twice.'}</p>
 
   ${list.length ? `<section class="card hb-hero" aria-label="Today's habits">
     ${ring(pct, dn === n && n ? 'var(--good)' : 'var(--accent)', 84, 8, n ? `${dn}/${n}` : '–', `${dn} of ${n} habits done today`)}
@@ -1019,11 +1019,8 @@ function habitForm(h) {
       <div><label class="lbl" for="hb-note">Note (optional)</label><input type="text" id="hb-note" value="${esc(h?.note || '')}" maxlength="80" placeholder="e.g. 20 minutes"></div></div>
     <details class="hb-make" ${h?.identity || h?.cue || h?.mini || !h ? 'open' : ''}><summary class="lbl">Make it stick (Atomic Habits)</summary>
       <label class="lbl" for="hb-identity">Who does this make you?</label><input type="text" id="hb-identity" value="${esc(h?.identity || '')}" maxlength="60" placeholder="e.g. I am a reader">
-      <div class="tiny muted">Make it attractive: each tick is a vote for this person.</div>
       <label class="lbl" for="hb-cue">After I… (habit stacking)</label><input type="text" id="hb-cue" value="${esc(h?.cue || '')}" maxlength="60" placeholder="e.g. After I pour my morning coffee">
-      <div class="tiny muted">Make it obvious: tie it to something you already do every day.</div>
       <label class="lbl" for="hb-mini">Two-minute version</label><input type="text" id="hb-mini" value="${esc(h?.mini || '')}" maxlength="60" placeholder="e.g. Read one page">
-      <div class="tiny muted">Make it easy: on hard days, do just this. It still counts and keeps the streak.</div>
     </details>
     ${h ? `<div class="row wrap" style="gap:6px;margin-top:14px"><button type="button" class="btn sm ghost" data-act="hb-move" data-id="${h.id}" data-v="-1" ${i <= 0 ? 'disabled' : ''}>${icon('chevronUp', 14)} Move up</button><button type="button" class="btn sm ghost" data-act="hb-move" data-id="${h.id}" data-v="1" ${i >= S.habits.length - 1 ? 'disabled' : ''}>${icon('chevronUp', 14, 'rot-d')} Move down</button></div>` : ''}
     <div class="row" style="margin-top:16px;gap:10px">${h ? `<button type="button" class="btn ghost danger" data-act="habit-del" data-id="${h.id}">${icon('x', 15)} Remove</button>` : ''}<button class="btn primary grow" type="submit">${h ? 'Save' : 'Add habit'}</button></div></form>`;
@@ -1035,7 +1032,7 @@ function voiceCardHTML() {
   const n = voiceLogOn().length;
   return `<button class="card voice-card" data-act="voice-open">
     <span class="voice-mic-ic" aria-hidden="true">${icon('mic', 24)}</span>
-    <span class="grow"><strong>Tell Light what you did</strong><br><span class="small muted">${n ? `${n} ${n === 1 ? 'entry' : 'entries'} today · tap to add more` : 'Say it or type it. Light files it under the right tab.'}</span></span>
+    <span class="grow"><strong>Tell Light what you did</strong><br><span class="small muted">${n ? `${n} ${n === 1 ? 'entry' : 'entries'} today · tap to add more` : 'Say or type what you did'}</span></span>
   </button>`;
 }
 const VOICE_MONEY = { out: ['Spent', 'Money'], in: ['Received', 'Money'], save: ['Saved', 'Money · savings'], pay: ['Paid', 'Money · loans'], collect: ['Got back', 'Money · loans'] };
@@ -1104,7 +1101,7 @@ function openVoice() {
   const k = today(), earlier = voiceLogOn(k).slice(-5).reverse();
   const tm = (ms) => new Date(ms).toLocaleTimeString(getLocale() || [], { hour: 'numeric', minute: '2-digit' });
   openModal(`<div class="row between"><h2>🎙️ What did you do?</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
-    <p class="small muted" style="margin:8px 0 12px">Say it like you’d tell a friend, for example: “Walked 20 minutes, drank 2 glasses of water, spent 150 on lunch.” Nothing is filed until you tap Save.</p>
+    <p class="small muted" style="margin:8px 0 12px">For example: “Walked 20 minutes, spent 150 on lunch.”</p>
     <div class="v-input">
       <textarea id="v-text" rows="3" placeholder="Tap the mic, or type here" aria-label="What did you do?"></textarea>
       ${micKind() !== 'none' ? `<button class="v-mic" id="v-mic" data-act="voice-mic" aria-label="Start talking">${icon('mic', 24)}</button>` : ''}
@@ -1152,7 +1149,7 @@ function viewFocus() {
   };
   return `
   <div class="row between page-head"><h1>Focus</h1><button class="btn sm primary" data-act="focus">${icon('timer', 15)} Start</button></div>
-  <p class="small muted page-sub">Deep work: your hardest, most valuable work, done with full attention and no phone.</p>
+  <p class="small muted page-sub">Your hardest work, phone away.</p>
 
   <section class="card hb-hero" aria-label="Deep work today">
     ${ring(st.pct, st.today >= st.goal ? 'var(--good)' : 'var(--accent)', 84, 8, `${st.today}m`, `${st.today} of ${st.goal} focused minutes today`)}
@@ -1166,14 +1163,14 @@ function viewFocus() {
   ${S.timer ? focusCardHTML() : planned ? `<button class="card next-up" data-act="focus"><span class="nu-ic" aria-hidden="true">🎯</span><span class="grow"><span class="nu-kick">You planned this yesterday</span><strong class="nu-t">${esc(planned)}</strong><span class="nu-s">Start a ${DEFAULT_DURATION}-minute deep work block on it</span></span><span class="nu-cta">Start ${icon('arrowRight', 15)}</span></button>` : focusCardHTML()}
 
   ${secH('🗓️', 'Deep work on your calendar', `<span class="row" style="gap:6px"><button class="btn sm ghost" data-act="tab" data-tab="calendar">${icon('calendar', 14)} ${gOn ? 'Calendar' : 'Google Calendar'}</button><button class="btn sm ghost" data-act="deep-plan" data-v="today">${icon('plus', 14)} Book time</button></span>`)}
-  <div class="card">${blocks.length ? blocks.map(blockRow).join('') : `<div class="small muted">No deep work booked today. Book it like a meeting with yourself, and keep it.</div>`}
+  <div class="card">${blocks.length ? blocks.map(blockRow).join('') : `<div class="small muted">Nothing booked today.</div>`}
     ${nb && !S.timer && minutesOf(nb.start) > nowMin ? `<div class="tiny muted" style="margin-top:8px">Next block at ${fmtClock(minutesOf(nb.start))}.</div>` : ''}</div>
 
   ${secH('🌇', 'Shutdown ritual', `<span class="tiny muted">${shutOn ? `after ${fmtClock(minutesOf(shutdownTime()))}` : 'rest day'}</span>`)}
   <div class="card stack sd-card ${shut ? 'sd-done' : ''}">
     ${shut ? `<div class="row" style="gap:12px"><span class="big" aria-hidden="true">✅</span><div class="grow"><strong>Shutdown complete</strong><div class="small muted">at ${new Date(dd.shutAt).toLocaleTimeString(getLocale() || [], { hour: 'numeric', minute: '2-digit' })}. Work can wait until tomorrow.${dd.plan ? ` Tomorrow: ${esc(dd.plan)}.` : ''}</div></div></div>
       <div class="row between"><span class="tiny muted">${icon('flame', 12)} ${sStreak} ${sStreak === 1 ? 'workday' : 'workdays'} in a row</span><button class="btn sm ghost" data-act="shut-reopen">Reopen</button></div>`
-    : `<div class="small muted">End the workday on purpose, so your mind can rest and come back sharp.</div>
+    : `<div class="small muted">Close the workday so your mind can rest.</div>
       <div>${SHUTDOWN_STEPS.map((x) => { const on = !!dd.shut?.[x.id]; return `<button class="check ${on ? 'on' : ''}" data-act="shut-step" data-v="${x.id}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">${x.t}</span><br><span class="tiny muted">${x.s}</span></span></button>`; }).join('')}</div>
       <div><label class="lbl" for="sd-plan">Tomorrow’s deep work</label><input type="text" id="sd-plan" value="${esc(tomorrowPlan(k))}" maxlength="100" placeholder="e.g. Finish the login page for the capstone"></div>
       ${tmrBlocks.length ? `<div class="tiny muted">Booked for tomorrow: ${tmrBlocks.map((b) => `${fmtClock(minutesOf(b.start))} ${esc(b.title || 'Deep work')}`).join(', ')}</div>` : `<button class="btn sm" data-act="deep-plan" data-v="tomorrow">${icon('calendar', 14)} Book tomorrow’s deep work block</button>`}
@@ -1198,7 +1195,7 @@ function openDeepPlan(when = 'tomorrow', startAt = '') {
   const def = when === 'today' ? hhmm(Math.ceil((new Date().getHours() * 60 + new Date().getMinutes() + 5) / 15) * 15) : S.settings.wakeTime && minutesOf(S.settings.wakeTime) < 480 ? '08:00' : hhmm(minutesOf(S.settings.wakeTime || '07:00') + 90);
   const startDef = /^\d\d:\d\d$/.test(startAt) ? startAt : def;
   openModal(`<form data-form="deepblock" novalidate><div class="row between"><h2>🗓️ Book deep work</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
-    <p class="small muted">Treat it like a meeting with yourself. It shows up on your Time schedule.</p>
+    <p class="small muted">It shows on your Time schedule.</p>
     <div class="seg" role="radiogroup" aria-label="Day">${[['today', 'Today'], ['tomorrow', 'Tomorrow']].map(([v, n]) => `<button type="button" role="radio" aria-checked="${v === when}" class="${v === when ? 'on' : ''}" data-act="dp-day" data-v="${v}">${n}</button>`).join('')}</div>
     <label class="lbl" for="dp-title">What will you work on?</label><input type="text" id="dp-title" value="${esc(plan)}" maxlength="60" placeholder="e.g. Write the CPET 240 lecture">
     <label class="lbl" for="dp-start">Start</label><input type="time" id="dp-start" value="${startDef}">
@@ -1759,7 +1756,7 @@ function meFuture() {
   ${viewProjection()}
 
   <div class="sec"><h2>🌱 Who you’re becoming</h2><button class="btn sm primary" data-act="add-id">${icon('plus', 14)} Add</button></div>
-  <p class="small muted" style="margin:-4px 0 10px">Every action is a vote for the person you want to become. Choose who that is.</p>
+  <p class="small muted" style="margin:-4px 0 10px">Every action is a vote for who you’re becoming.</p>
   ${m.ids.length ? m.ids.map(idCard).join('') : `<div class="card empty">Pick who you want to become — a software engineer, fit and strong, debt-free, a great parent. Light counts every hour and peso you put in and shows where it leads in 1 and 5 years.
     <div style="margin-top:12px"><button class="btn sm primary" data-act="add-id">${icon('plus', 14)} Choose who I’m becoming</button></div></div>`}
 
@@ -1767,7 +1764,7 @@ function meFuture() {
   <div class="card">${letters.length ? letters.map((l) => l.open <= k
       ? `<div class="letter open"><div class="tiny muted">Written ${fmtDate(l.date, { month: 'short', day: 'numeric', year: 'numeric' })}</div><p class="small" data-i18n-skip>${esc(l.text).replace(/\n/g, '<br>')}</p></div>`
       : `<div class="letter sealed"><span class="leak-ic" aria-hidden="true">${icon('lock', 16)}</span><span class="small grow">Sealed letter · opens ${fmtDate(l.open, { month: 'long', day: 'numeric', year: 'numeric' })}</span></div>`).join('')
-    : '<div class="small muted">Write to yourself one year from now: who you hope to be, what you’re struggling with, what you want to remember. Light keeps it sealed until then.</div>'}</div>`;
+    : '<div class="small muted">Write to yourself a year from now. It stays sealed until then.</div>'}</div>`;
 }
 
 // Quizzes: one statement per screen, tap an answer to go on.
@@ -1844,7 +1841,7 @@ function viewStats() {
     <div class="legend" style="margin-top:8px"><span>Less</span>${[0, 1, 2, 3, 4, 5].map((n) => `var(--heat-${n})`).map((c) => `<i style="background:${c}"></i>`).join('')}<span>More</span></div></div>`}
 
   <div class="sec"><h2>🗓️ Weekly reviews</h2><button class="btn sm" data-act="open-weekly">${S.reviews[weekStart(today())] ? 'Edit this week' : 'Do review'}</button></div>
-  <div class="card">${reviews.length ? reviews.map(([wk, r]) => `<div class="insight small" style="border-left-color:var(--gold)"><strong>Week of ${fmtDate(wk, { month: 'short', day: 'numeric' })}</strong>${r.avg != null ? ` · score ${r.avg}` : ''}${r.focusHabit ? ` · focus: ${esc(r.focusHabit)}` : ''}${r.proud ? `<br>🏆 ${esc(r.proud)}` : ''}${r.nextWeek ? `<br>➡️ ${esc(r.nextWeek)}` : ''}</div>`).join('') : '<div class="empty">Weekly reviews turn data into direction. Do your first one this weekend.</div>'}</div>
+  <div class="card">${reviews.length ? reviews.map(([wk, r]) => `<div class="insight small" style="border-left-color:var(--gold)"><strong>Week of ${fmtDate(wk, { month: 'short', day: 'numeric' })}</strong>${r.avg != null ? ` · score ${r.avg}` : ''}${r.focusHabit ? ` · focus: ${esc(r.focusHabit)}` : ''}${r.proud ? `<br>🏆 ${esc(r.proud)}` : ''}${r.nextWeek ? `<br>➡️ ${esc(r.nextWeek)}` : ''}</div>`).join('') : '<div class="empty">No weekly reviews yet.</div>'}</div>
 
   ${simple() ? '' : `<div class="sec"><h2>⏱️ Focused work</h2><span class="muted small">goal ${deepGoal()} min/day</span></div>
   <div class="card">${barChart(focusPts, { color: 'var(--accent)', target: deepGoal(), fmt: (v) => v + ' min', label: 'Focused minutes, last 14 days' })}</div>`}
@@ -1920,7 +1917,7 @@ function growFitness() {
   const lvlSeg = `<div class="seg" role="radiogroup" aria-label="Fitness level">${LEVELS.map((l) => `<button role="radio" aria-checked="${lvl === l.id}" class="${lvl === l.id ? 'on' : ''}" data-act="fit-level" data-v="${l.id}">${l.n}</button>`).join('')}</div>`;
   const routineCard = (w) => `<button class="card routine" data-act="start-workout" data-w="${w.id}"><span class="r-emoji" aria-hidden="true">${w.ic}</span><strong>${w.n}</strong><span class="tiny muted">${workoutMinutes(w, lvl)} min · ${w.focus}</span>${doneToday.includes(w.id) ? `<span class="routine-done">${icon('check', 12)} done today</span>` : ''}</button>`;
   const exList = EXERCISES.filter((e) => grp === 'All' || e.g === grp);
-  return growHero('var(--amber)', `${icon('dumbbell', 14)} This week`, `${done7.length} workout${done7.length === 1 ? '' : 's'} · ${mins7} min`, 'Aim for 3–5 workouts a week. No equipment needed.',
+  return growHero('var(--amber)', `${icon('dumbbell', 14)} This week`, `${done7.length} workout${done7.length === 1 ? '' : 's'} · ${mins7} min`, simple() ? '' : 'Aim for 3–5 workouts a week. No equipment needed.',
       `<div class="wk-dots">${dots}</div><div class="lbl" style="margin-top:16px">Your level</div>${lvlSeg}`) + `
   ${sug ? `<section class="card today-wo">
       <div class="g-kick" style="--tint:var(--amber)">${icon('timer', 14)} Recommended right now</div>
@@ -2063,7 +2060,7 @@ function growGlow() {
   const hyg = lastN(14).map((k) => ({ label: fmtDate(k, { day: 'numeric' }), v: Math.round(hygRatio(S.days[k]) * 100) }));
   const avg14 = Math.round(avg(hyg.map((x) => x.v)));
   const tile = (hid, label) => { const s = habitStreak(hid), m = nextMilestone(s.current); return `<div class="card streak"><div class="streak-ring">${ring((s.current / m) * 100, 'var(--teal)', 58, 5)}<span class="ic" aria-hidden="true">${HABITS.find((h) => h.id === hid).ic}</span></div><div class="n">${s.current}</div><div class="tiny muted">${label}</div></div>`; };
-  return growHero('var(--teal)', `${icon('sparkle', 14)} Your glow score`, `${avg14}%`, 'Average hygiene routine completion over the last 14 days.',
+  return growHero('var(--teal)', `${icon('sparkle', 14)} Your glow score`, `${avg14}%`, simple() ? '' : 'Average hygiene routine completion over the last 14 days.',
       `<div style="margin-top:12px">${barChart(hyg, { color: 'var(--teal)', max: 100, target: 100, fmt: (v) => v + '%', label: 'Hygiene completion, last 14 days' })}</div>`) + `
   <div class="grid">${tile('fastfood', 'days without fast food')}${tile('soda', 'days without soda')}</div>
   <div class="grid duo">
@@ -2075,7 +2072,7 @@ function growGlow() {
 function growFreedom() {
   const recent = [...S.sos].reverse().slice(0, 12);
   const won = S.sos.filter((s) => s.result === 'won').length;
-  return growHero('var(--good)', `${icon('shield', 14)} Why you’re doing this`, esc(S.profile.why || 'Add your “why” in Settings'), 'This is your anchor when urges hit. Read it out loud.') + `
+  return growHero('var(--good)', `${icon('shield', 14)} Why you’re doing this`, esc(S.profile.why || 'Add your “why” in Settings'), simple() ? '' : 'This is your anchor when urges hit. Read it out loud.') + `
   <div class="grid g4 streaks">${HABITS.map((h) => {
     const s = habitStreak(h.id), m = nextMilestone(s.current);
     return `<div class="card streak"><div class="streak-ring">${ring((s.current / m) * 100, 'var(--good)', 58, 5)}<span class="ic" aria-hidden="true">${h.ic}</span></div><div class="n">${s.current}</div><div class="tiny muted">${h.name}</div><div class="tiny streak-next">best ${s.best} · next ${m}</div></div>`;
@@ -2101,7 +2098,7 @@ function growJournal() {
 function growBadges() {
   const got = BADGES.filter((b) => S.badges[b.id]).length;
   const sorted = [...BADGES].sort((a, b) => (!!S.badges[b.id]) - (!!S.badges[a.id]));
-  return growHero('var(--accent)', `${icon('trophy', 14)} Collection`, `${got} of ${BADGES.length} badges`, 'Each badge is worth +50 XP.',
+  return growHero('var(--accent)', `${icon('trophy', 14)} Collection`, `${got} of ${BADGES.length} badges`, simple() ? '' : 'Each badge is worth +50 XP.',
       `<div class="xpbar" style="margin-top:12px"><i style="width:${(got / BADGES.length) * 100}%"></i></div>`) + `
   <div class="grid g3 badges">${sorted.map((b) => `<div class="card badge ${S.badges[b.id] ? '' : 'locked'}"><div class="bic" aria-hidden="true">${b.ic}</div><div class="small"><strong>${b.n}</strong></div><div class="tiny muted">${b.d}</div>${S.badges[b.id] ? `<div class="tiny badge-date">${icon('check', 12)} ${fmtDate(S.badges[b.id])}</div>` : `<div class="tiny badge-lock">${icon('lock', 12)} Locked</div>`}</div>`).join('')}</div>`;
 }
@@ -2343,7 +2340,7 @@ function openFocus(label, mins) {
   const def = label || planForToday() || pr?.t || S.days[today()]?.morning?.goalAction || '';
   const lens = [...new Set([15, ...DURATIONS, ...(mins ? [mins] : [])])].sort((a, b) => a - b), pick = mins || DEFAULT_DURATION;
   openModal(`<div class="row between"><h2>⏱️ Deep work block</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
-    <p class="small muted">One hard task, full attention. When the timer ends, your minutes are logged automatically.</p>
+    <p class="small muted">One task, full attention. Your minutes log themselves.</p>
     <label class="lbl" for="fo-label">What will you focus on?</label><input type="text" id="fo-label" value="${esc(def)}" placeholder="e.g. Finish the report" maxlength="80">
     <div class="lbl">Before you start</div>
     <div id="fo-ready">${READY_STEPS.map(readyBtn).join('')}</div>
@@ -2534,7 +2531,7 @@ let installEvt = null;
 /** Settings switch for simple mode. On = every page and card; off (the default) = only the everyday essentials. */
 function moreFeaturesBtn() {
   const on = !simple();
-  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Levels, quests, guides, extra cards and charts. Leave it off to keep Light simple. Nothing is deleted either way.</span></span></button>`;
+  return `<button type="button" class="check ${on ? 'on' : ''}" data-act="set-simple" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><span class="small" style="font-weight:650">Show more features</span><br><span class="tiny muted">Levels, quests, guides and charts. Nothing is deleted.</span></span></button>`;
 }
 function openSettings() {
   const st = S.settings, p = S.profile, bk = backupInfo();

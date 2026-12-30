@@ -586,6 +586,23 @@ patterns.unshift(
   [/^Next focus block at (.+)$/, 'Susunod na focus block: $1'],
 );
 
+// ---- Shorter wording (cleaner pass)
+Object.assign(dict, {
+  'No records yet.': 'Wala pang record.', 'No active loans.': 'Walang aktibong utang.',
+  'Cash, bank and e-wallets, not counting savings.': 'Cash, bangko at e-wallets, hindi kasama ang ipon.', 'Your records stay the same.': 'Hindi magbabago ang mga record mo.',
+  'No schedule yet.': 'Wala pang schedule.', 'For example: “Walked 20 minutes, spent 150 on lunch.”': 'Halimbawa: “Naglakad ng 20 minuto, gumastos ng 150 sa tanghalian.”',
+  'Your hardest work, phone away.': 'Ang pinakamahirap mong trabaho, malayo ang phone.', 'Nothing booked today.': 'Walang naka-book ngayon.',
+  'Close the workday so your mind can rest.': 'Tapusin ang araw ng trabaho para makapagpahinga ang isip mo.', 'It shows on your Time schedule.': 'Lalabas ito sa Time schedule mo.',
+  'Every action is a vote for who you’re becoming.': 'Bawat kilos ay boto para sa taong nagiging ikaw.', 'Write to yourself a year from now. It stays sealed until then.': 'Sumulat sa sarili mo isang taon mula ngayon. Selyado ito hanggang doon.',
+  'No weekly reviews yet.': 'Wala pang weekly review.', 'One task, full attention. Your minutes log themselves.': 'Isang task, buong atensyon. Kusang nala-log ang minuto mo.',
+  'Levels, quests, guides and charts. Nothing is deleted.': 'Levels, quests, guides at charts. Walang nabubura.', 'Say or type what you did': 'Sabihin o i-type ang ginawa mo',
+  'Cash, bank & e-wallets': 'Cash, bangko at e-wallets', 'Missed twice. Start again today.': 'Dalawang beses nang lumiban. Magsimula ulit ngayon.',
+  'Two-minute version:': 'Two-minute version:', 'Never miss twice.': 'Huwag lumiban nang dalawang beses.', 'Plan your day.': 'I-plano ang araw mo.', 'Close open loops and plan tomorrow': 'Isara ang mga naiwang gawain at i-plano ang bukas', 'Takes 30 seconds': '30 segundo lang',
+});
+patterns.unshift(
+  [/^Missed (.+)\. Do it today\.$/, (t, a) => `Lumiban ${a === 'yesterday' ? 'kahapon' : `noong ${a}`}. Gawin ngayon.`],
+);
+
 export default { dict, patterns };
 
 // Money: balance over time
