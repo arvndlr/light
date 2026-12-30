@@ -1,7 +1,7 @@
 // Persistence layer: one versioned JSON document in localStorage, with schema
 // migrations and a once-a-day automatic snapshot for recovery.
 import { today } from './util.js';
-import { STARTER_HABITS } from './habits-seed.js';
+import { STARTER_HABITS, ATOMIC } from './habits-seed.js';
 
 export const KEY = 'light.v1';
 export const BACKUP_KEY = 'light.autobackup';
@@ -21,6 +21,7 @@ export const DEFAULTS = () => ({
     appCats: {}, // screen time: package -> Light time category you chose
     asthma: false, // asthma tracking & reminders (Grow → Health)
     hygAM: ['Brush teeth', 'Wash face', 'Shower', 'Sunscreen', 'Deodorant', 'Groom hair'],
+    deepGoal: 60, shutdownTime: '17:00', // Focus tab: focused minutes a day, and when the shutdown ritual shows up
     hygPM: ['Wash face', 'Brush teeth', 'Floss', 'Moisturize', 'Lay out tomorrow\'s clothes', 'Screens off 30 min before bed'],
   },
   days: {},     // 'YYYY-MM-DD' -> { water, exercise, deepWork, hygAM, hygPM, morning, evening }
@@ -40,10 +41,12 @@ export const DEFAULTS = () => ({
   storiesRead: {}, // story card id -> date finished
   timer: null,  // running focus session { start, dur, label }
   habits: STARTER_HABITS().map((h) => ({ ...h, from: today() })), // daily habits { id, name, ic, days: [0–6, 0 = Sunday], time: 'HH:MM', note, from: 'YYYY-MM-DD' } (see habits.js)
-  habitLog: {}, // 'YYYY-MM-DD' -> { habitId: 1 } for every habit ticked that day
+  habitLog: {}, // 'YYYY-MM-DD' -> { habitId: 1 } for every habit ticked that day ('m' = the two-minute version)
+  deep: {},     // Focus tab: { days: { 'YYYY-MM-DD': { shut: { stepId: 1 }, shutAt: ms, plan: 'tomorrow's deep work', bored: 1 } } } (see deep.js)
+  atomicSeeded: true, // starter habits already carry their Atomic Habits identity, cue and two-minute version
 });
 
-const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me', 'habitLog'];
+const OBJECT_KEYS = ['days', 'badges', 'claims', 'reviews', 'chests', 'feedPrefs', 'feedLikes', 'quiz', 'feedSeen', 'storiesRead', 'screen', 'me', 'habitLog', 'deep'];
 const ARRAY_KEYS = ['tx', 'loans', 'jokes', 'journal', 'saved', 'sos', 'focusLog', 'workouts', 'schedule', 'habits'];
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
@@ -68,6 +71,17 @@ export function migrate(raw) {
   s.habits = s.habits.filter((h) => isObj(h) && h.id && String(h.name || '').trim())
     .map((h) => ({ ...h, name: String(h.name).trim(), days: Array.isArray(h.days) && h.days.length ? h.days.filter((x) => x >= 0 && x <= 6) : [0, 1, 2, 3, 4, 5, 6] }));
   for (const [k, v] of Object.entries(s.habitLog)) if (!isObj(v)) delete s.habitLog[k];
+  // Atomic Habits arrived: give the starter habits (if you kept their name) an identity, a cue and a two-minute version, once.
+  if (!raw.atomicSeeded) {
+    const seeds = Object.fromEntries(STARTER_HABITS().map((h) => [h.id, h]));
+    for (const h of s.habits) {
+      const seed = seeds[h.id];
+      if (!seed || seed.name !== h.name || !ATOMIC[h.id]) continue;
+      for (const f of ['identity', 'cue', 'mini']) if (h[f] == null) h[f] = ATOMIC[h.id][f];
+    }
+    s.atomicSeeded = true;
+  }
+  if (!isObj(s.deep.days)) s.deep.days = {};
   s.tx = s.tx.filter((t) => isObj(t) && t.date && Number(t.amount) > 0);
   s.v = SCHEMA;
   return s;
