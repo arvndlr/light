@@ -1509,3 +1509,4 @@ body.simple .tx { border-bottom-color: var(--line); }
 .more-hint { margin: 14px 2px 0; }
 .set-more { margin-top: 16px; }
 .set-more > summary { cursor: pointer; }
+body.simple .page-sub { margin-bottom: 4px; }
