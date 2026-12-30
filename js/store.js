@@ -33,6 +33,7 @@ export const DEFAULTS = () => ({
   screen: {},   // screen time from the Android app: 'YYYY-MM-DD' -> [{ p: package, n: name, m: minutes, c: android category }]
   screenAt: null,
   me: {},       // { values: [ids], strengths: {id: 1–5}, traits: {id: 0–100}, ids: [identities], letters: [{ id, date, open, text }], at: {} }
+  voiceLog: [], // voice log entries { id, date, at: ms, text, filed: [kinds] } (see voice.js)
   schedule: [], // time blocks { id, cat, title, start, end, note, date (one-off) | rep: [weekdays], from, skip: [dates] }
   badges: {}, claims: {}, reviews: {}, chests: {},
   feedPrefs: {}, // card kind -> learned preference score (see feed.js)
@@ -84,6 +85,7 @@ export function migrate(raw) {
     s.atomicSeeded = true;
   }
   if (!isObj(s.deep.days)) s.deep.days = {};
+  if (!Array.isArray(s.voiceLog)) s.voiceLog = [];
   s.tx = s.tx.filter((t) => isObj(t) && t.date && Number(t.amount) > 0);
   s.v = SCHEMA;
   return s;

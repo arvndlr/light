@@ -26,7 +26,19 @@ public class Bridge {
     Bridge(Activity act) { this.act = act; }
 
     @JavascriptInterface
-    public int version() { return 2; }
+    public int version() { return 3; }
+
+    /** Voice log: can this phone turn speech into text? */
+    @JavascriptInterface
+    public boolean canListen() {
+        return act instanceof MainActivity && ((MainActivity) act).canListen();
+    }
+
+    /** Voice log: listen once with the phone's own recognizer (offline when its speech pack is installed). */
+    @JavascriptInterface
+    public void listen(String lang) {
+        if (act instanceof MainActivity) act.runOnUiThread(() -> ((MainActivity) act).startVoice(lang));
+    }
 
     /** Has the user allowed Light in Settings → Usage access? */
     @JavascriptInterface
