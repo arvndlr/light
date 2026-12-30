@@ -577,6 +577,7 @@ Object.assign(dict, {
   'Levels, quests, guides, extra cards and charts. Leave it off to keep Light simple. Nothing is deleted either way.': 'Levels, quests, guides, extra cards at charts. Iwanang naka-off para simple ang Light. Walang nabubura alinman ang piliin mo.',
   'Simple mode on. Extras are tucked away.': 'Simple mode na. Nakatago muna ang extras.',
   'All features are back.': 'Bumalik na ang lahat ng features.',
+  'Plan your day and see where your hours go.': 'I-plano ang araw mo at tingnan kung saan napupunta ang oras mo.',
   'More settings': 'Iba pang settings', 'Quick log': 'Mabilis na log', 'Done · tap to edit': 'Tapos · i-tap para i-edit', 'Edit': 'I-edit',
 });
 patterns.unshift(
