@@ -20,7 +20,8 @@ import { native, isAndroidWeb, APK_URL, syncScreen, screenOn, screenAvg, appCat,
 import { TIME_CATS, KINDS, timeCat, blockMins, fmtHM, blocksOn, dayMinutes, timeSummary, timeInsights, timeFuture, starterSchedule } from './time.js';
 import { DISCLAIMER, RED_FLAGS, EMERGENCY, IMMUNITY, ASTHMA_BASICS, TRIGGERS, EXERCISE_TIPS, FOODS, MYTHS, BREATHING, breathing, SYMPTOMS, asthmaControl } from './health.js';
 import { figureSVG, hasFigure, poseCount, animateFigures } from './figures.js';
-import { setLang, LANGS, locale, tr } from './i18n.js';
+import { setLang, LANGS, locale, tr, getLang } from './i18n.js';
+import { TABS, MORE_TABS, MORE_INFO, isMain, inMore } from './nav.js';
 import { setLocale, getLocale } from './util.js';
 import {
   habit, activeHabits, isDue, isDone, toggleHabit, currentStreak, bestStreak, missState, lastDueBefore, recentDays, completionRate,
@@ -34,7 +35,7 @@ import {
 } from './deep.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.14.1';
+const APP_VERSION = '3.15.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -145,7 +146,6 @@ function persist() {
 
 // ---------- Rendering ----------
 const UI = { foReady: {}, tab: 'today', range: 30, domain: 'overall', grow: 'fitness', hyg: null, fitGroup: 'All', mType: 'out', mCat: 'food', mLoanAct: 'pay', mLoan: null, mMonth: null, mRange: 30, tDay: null, tRange: 7, tbCat: 'learn', scView: 'today', scAll: false, me: 'who', quiz: null, valSel: [] };
-const TABS = [['today', 'sun', 'Today'], ['habits', 'checkCircle', 'Habits'], ['focus', 'timer', 'Focus'], ['money', 'wallet', 'Money'], ['time', 'clock', 'Time'], ['feed', 'sparkles', 'Feed'], ['me', 'user', 'Me'], ['grow', 'sprout', 'Grow']];
 const firstName = () => (S.profile?.name || 'friend').split(' ')[0];
 
 /**
@@ -162,8 +162,11 @@ function render({ full = false } = {}) {
       return;
     }
     nav.classList.remove('hide'); $('#sos').classList.remove('hide');
+    // Phones: four main tabs + More. Laptops: the side rail shows every tab (the extra ones are hidden on phones by CSS).
+    const moreOn = inMore(UI.tab);
     nav.innerHTML = `<img class="nav-logo" src="icons/icon.svg" alt="Light">` + TABS.map(([id, ic, n]) =>
-      `<button class="nav-btn ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}><span class="ic">${icon(ic, 22)}</span>${n}</button>`).join('');
+      `<button class="nav-btn ${isMain(id) ? '' : 'nav-extra'} ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}><span class="ic">${icon(ic, 22)}</span>${n}</button>`).join('')
+      + `<button class="nav-btn nav-more ${moreOn ? 'on' : ''}" data-act="more-tabs" aria-haspopup="dialog" ${moreOn ? 'aria-current="page"' : ''}><span class="ic">${icon('grid', 22)}</span><span data-i18n-skip>${moreLabel()}</span></button>`;
     document.body.classList.toggle('feed-mode', UI.tab === 'feed');
     if (UI.tab === 'feed' && !full && $('#feed-stage')) return;
     view.innerHTML = iconize(({ today: viewToday, habits: viewHabits, focus: viewFocus, money: viewMoney, time: viewTime, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
@@ -180,6 +183,17 @@ function render({ full = false } = {}) {
       <details class="tiny muted"><summary>Technical details</summary><pre style="white-space:pre-wrap">${esc(err && err.stack || err)}</pre></details></div>`;
   }
 }
+// "More" already means "Marami" (a quantity) elsewhere in Tagalog, so the nav label is set here.
+const moreLabel = () => (getLang() === 'tl' ? 'Iba pa' : 'More');
+/** The More sheet: the pages that aren't on the bottom bar, plus Settings. */
+function openMoreTabs() {
+  const tile = ([id, ic, n]) => `<button class="card more-tile ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}>
+    <span class="mt-ic">${icon(ic, 22)}</span><strong>${n}</strong><span class="tiny muted">${MORE_INFO[id]}</span></button>`;
+  openModal(`<div class="row between"><h2 data-i18n-skip>${moreLabel()}</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
+    <div class="more-grid">${MORE_TABS.map(tile).join('')}</div>
+    <button class="btn ghost more-settings" data-act="settings">${icon('settings', 16)}Settings</button>`, { label: 'More pages' });
+}
+
 // ---------- Routing: the URL remembers where you are (refresh, back button) ----------
 const GROW_TABS = ['fitness', 'health', 'comedy', 'eq', 'glow', 'freedom', 'journal', 'badges'];
 function routeFromHash() {
@@ -2245,7 +2259,8 @@ function removeWithUndo(arr, idx, label) {
   toast(`${label} deleted`, { undo: () => { arr.splice(idx, 0, item); persist(); render(); } });
 }
 const A = {
-  tab: (el) => go(el.dataset.tab),
+  tab: (el) => { closeModal(); go(el.dataset.tab); },
+  'more-tabs': () => openMoreTabs(),
   'open-morning': () => openWizard('morning'),
   'open-evening': () => openWizard('evening'),
   'open-evening-y': () => openWizard('evening', addDays(today(), -1)),

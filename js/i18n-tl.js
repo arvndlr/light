@@ -762,6 +762,9 @@ patterns.unshift([/^Glass (\d+) of (\d+) · \+5 XP$/, 'Baso $1 sa $2 · +5 XP'])
 
 // Habits
 Object.assign(dict, {
+  'More pages': 'Iba pang pahina', 'Your schedule and where your hours go': 'Ang schedule mo at kung saan napupunta ang oras mo',
+  'Stories, wisdom, laughs and quizzes': 'Mga kwento, aral, tawa at quiz', 'Who you are, future you and stats': 'Kung sino ka, ang future mo at stats',
+  'Fitness, health, comedy, EQ, freedom, journal': 'Fitness, kalusugan, comedy, EQ, kalayaan, journal',
   'Habits': 'Habits', 'Add habit': 'Magdagdag ng habit', 'Add a habit': 'Magdagdag ng habit', 'New habit': 'Bagong habit', 'Edit habit': 'I-edit ang habit', 'Habit': 'Habit',
   "Tick each one when it's done. Missing once is normal; just never miss twice.": 'I-tick bawat isa kapag tapos na. Normal ang lumiban nang isang beses; huwag lang dalawang beses sunod.',
   "Tick each one when it's done. Every tick is a vote for who you're becoming. Missing once is normal; just never miss twice.": 'I-tick bawat isa kapag tapos na. Bawat tick ay boto para sa taong gusto mong maging. Normal ang lumiban nang isang beses; huwag lang dalawang beses sunod.',
