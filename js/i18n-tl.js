@@ -759,3 +759,29 @@ Object.assign(dict, {
 
 // Toasts
 patterns.unshift([/^Glass (\d+) of (\d+) · \+5 XP$/, 'Baso $1 sa $2 · +5 XP']);
+
+// Habits
+Object.assign(dict, {
+  'Habits': 'Habits', 'Add habit': 'Magdagdag ng habit', 'Add a habit': 'Magdagdag ng habit', 'New habit': 'Bagong habit', 'Edit habit': 'I-edit ang habit', 'Habit': 'Habit',
+  "Tick each one when it's done. Missing once is normal; just never miss twice.": 'I-tick bawat isa kapag tapos na. Normal ang lumiban nang isang beses; huwag lang dalawang beses sunod.',
+  'Rest day today': 'Pahinga ngayon', 'streaks are safe': 'ligtas ang streaks', 'Rest day': 'Pahinga', 'Today': 'Ngayon', 'Icon': 'Icon', 'Days': 'Mga araw',
+  'Time (optional)': 'Oras (optional)', 'Move up': 'Itaas', 'Move down': 'Ibaba', 'Remove': 'Tanggalin', 'Add record': 'Mag-record',
+  'No habits yet': 'Wala pang habits', 'Start with one small thing you want to do every day.': 'Magsimula sa isang maliit na bagay na gusto mong gawin araw-araw.',
+  'Use my 2027 routine': 'Gamitin ang 2027 routine ko', 'Add your first habit': 'Idagdag ang una mong habit', 'Rest day: nothing planned today': 'Pahinga: walang naka-plano ngayon',
+  'All done today. Well played.': 'Tapos lahat ngayon. Galing!', 'Habits this week': 'Habits ngayong linggo', 'done / planned': 'tapos / naka-plano',
+  'Missed twice in a row. Start again today, even a small version counts.': 'Dalawang beses nang sunod na lumiban. Magsimula ulit ngayon, kahit maliit na bersyon ay bilang.',
+  'Tap a day in the row to fix one you forgot to tick. Your Sunday weekly review shows how each habit went.': 'I-tap ang isang araw sa hilera para ayusin ang nakalimutan mong i-tick. Makikita sa weekly review tuwing Linggo kung kumusta ang bawat habit.',
+  'missed last time': 'lumiban noong huli', 'Please name your habit': 'Pangalanan ang habit mo', 'Pick at least one day': 'Pumili ng kahit isang araw',
+  'Habit saved': 'Na-save ang habit', 'Your 2027 routine is set up': 'Naka-set up na ang 2027 routine mo',
+  'Morning walk': 'Lakad sa umaga', 'AWS study hour': 'AWS study hour', 'Civil Service review': 'Review sa Civil Service', 'Read before bed': 'Magbasa bago matulog',
+});
+patterns.unshift(
+  [/^(\d+) to go today$/, '$1 pa ngayong araw'],
+  [/^(\d+) (?:perfect day|perfect days) in a row$/, '$1 perfect na araw nang sunod-sunod'],
+  [/^(\d+) to get back on track$/, '$1 na babalikan'],
+  [/^Missed (.+)\. Do it today so you never miss two in a row\.$/, (t, a) => `Lumiban ${a === 'yesterday' ? 'kahapon' : `noong ${a}`}. Gawin ngayon para hindi ka lumiban nang dalawang beses sunod.`],
+  [/^(\d+) (?:day|days)$/, '$1 araw'],
+  [/^Best (\d+) · (\d+)% in 30 days$/, 'Pinakamahaba $1 · $2% sa 30 araw'],
+  [/^Best (\d+)$/, 'Pinakamahaba $1'],
+  [/^(\d+)\/(\d+) done$/, '$1/$2 tapos'],
+);

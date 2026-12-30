@@ -1,4 +1,4 @@
-"""Builds every Light icon from one drawing (icons/icon.svg) using headless Chrome (or Edge).
+"""Builds every Light icon from one drawing (icons/icon.svg) using headless Chrome (or Edge), or CairoSVG if neither is installed.
 
 python tools/make-logo.py
 
@@ -21,7 +21,7 @@ defs = re.search(r'<defs>.*?</defs>', src, re.S).group(0)
 body = src.split('</defs>', 1)[1].rsplit('</svg>', 1)[0]
 tiles = '\n'.join(l for l in body.splitlines() if 'rx="116"' in l)          # background + glow
 mark = '\n'.join(l for l in body.splitlines() if l.strip() and 'rx="116"' not in l and '<title>' not in l)
-CX, CY = 256, 262  # visual centre of the mark
+CX, CY = 256, 256  # visual centre of the mark
 
 
 def svg(inner, extra_defs=''):
@@ -38,17 +38,28 @@ variants = {
     'maskable': svg(full_bg + scaled(0.78)),             # full-bleed square, mark inside the safe circle
     'fg': svg(scaled(0.7)),                              # Android adaptive foreground (transparent)
     'bg': svg(full_bg),                                  # Android adaptive background
-    'mono': svg(scaled(0.7, re.sub(r'(fill|stroke)="url\(#\w+\)"', r'\1="#ffffff"', mark).replace('opacity="0.75"', '').replace('opacity="0.5"', ''))),
-    'splash': svg(scaled(0.86)),                         # Android 12+ splash icon (transparent)
+    # Themed icon: one flat colour, so the soft halo around the dot is left out.
+    'mono': svg(scaled(0.7, re.sub(r'(fill|stroke)="url\(#\w+\)"', r'\1="#ffffff"', '\n'.join(l for l in mark.splitlines() if 'class="halo"' not in l)))),
+    'splash': svg(scaled(0.86)),
+    'apple': svg(full_bg + scaled(0.92)),                # iOS home screen (iOS rounds the corners)                         # Android 12+ splash icon (transparent)
 }
 open(os.path.join(ROOT, 'icons', 'mark.svg'), 'w', encoding='utf-8').write(svg(scaled(1.0)))
 
 browser = next((b for b in BROWSERS if os.path.exists(b)), None)
-assert browser, 'Need Edge or Chrome to render the icons'
+try:
+    import cairosvg  # pip install cairosvg
+except ImportError:
+    cairosvg = None
+assert browser or cairosvg, 'Need Edge or Chrome (or: pip install cairosvg) to render the icons'
 tmp = os.path.realpath(tempfile.mkdtemp())
 
 
 def render(name, size, out):
+    if not browser:
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        cairosvg.svg2png(bytestring=variants[name].encode('utf-8'), write_to=out, output_width=size, output_height=size)
+        print('wrote', os.path.relpath(out, ROOT))
+        return
     page = os.path.join(tmp, f'{name}.html')
     with open(page, 'w', encoding='utf-8') as f:
         f.write(f'<!doctype html><style>html,body{{margin:0;background:transparent}}svg{{display:block;width:{size}px;height:{size}px}}</style>{variants[name]}')
@@ -64,7 +75,7 @@ def render(name, size, out):
 for s in (192, 512):
     render('tile', s, os.path.join(ROOT, 'icons', f'icon-{s}.png'))
 render('maskable', 512, os.path.join(ROOT, 'icons', 'maskable-512.png'))
-render('tile', 180, os.path.join(ROOT, 'icons', 'apple-touch-icon.png'))
+render('apple', 180, os.path.join(ROOT, 'icons', 'apple-touch-icon.png'))
 
 for dpi, mult in (('xxhdpi', 3), ('xxxhdpi', 4)):
     d = os.path.join(RES, f'mipmap-{dpi}')

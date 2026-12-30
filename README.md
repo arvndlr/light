@@ -34,6 +34,7 @@ Data lives in the browser on each device. Your laptop and phone do **not** sync 
 | Tab | What it does |
 | --- | --- |
 | **Today** | Level/XP orb, 10-min morning & evening check-ins, daily wisdom + EQ lesson + glow-up tip, goals & top 3 priorities, personalized recommendations, water tracker, daily quests, AM/PM hygiene, freedom streaks, joke of the day |
+| **Habits** | Your daily habits with a big tick for each: **Morning walk**, **AWS study hour** and **Civil Service review** (weekdays), and **Read before bed** to start with. Each one shows its **current and best streak**, the share of planned days done in the last 30 days, and a 7-day row you can tap to fix a day you forgot. Rest days (like weekends for a weekdays-only habit) never break a streak. If you missed the last planned day, Light says so plainly, so you **never miss twice**. Add, rename, reorder or remove habits, pick their days, time and icon. Today shows a compact tick list, and the weekly review shows how each habit went |
 | **Money** | **Money you have** (cash, bank & e-wallets, savings, what you owe, what's owed to you, net worth), a **balance-over-time chart** (30 days, 3 months or 1 year, with lowest and highest points), an **Avoid** list built from your own records (money leaks, overspending, borrowing for daily spending, overdue loans) plus common money traps, **loans** (borrowed or lent, total with interest, due dates, payments until paid off), monthly budget ring, safe-to-spend per day, category breakdown, 14-day chart, and **editable records** for any month (tap a record to change or delete it) |
 | **Time** | Your time as a resource: a **schedule** of time blocks (one-off or repeating on chosen weekdays, skip a day, copy the day before, or start from a typical day), **your 24 hours** split into invested, essentials, time leaks and unplanned, **where your time goes** (7 or 30 days, per category), **insights** (time leaks in days a year, sleep, exercise, best day, morning vs evening, week-over-week), and **what you could become**: hours per year and in 5 years for each thing you invest in, the skill level that buys you, and years to mastery. Sleep check-ins, focus sessions, exercise and social media minutes fill in automatically. With the **Android app**, **screen time per app** (today or 7-day average) fills in too — tap an app to set what its time counts as. **Open Light instead?**: choose apps like TikTok or Facebook and, when you open one, the Android app shows a card over it (time used today, your daily limit, who you're becoming) with **Open Light · 60 seconds** or **Continue** for a while; it comes back when you reach your limit, and counts how often you chose Light |
 | **Feed** | TikTok-style full-screen reels with **For You / Saved** tabs, topic filters (Stories, Laugh, Wisdom, Learn, Tech, Mind, Glow-up, Money), a "•••" menu (More like this / Not interested / Copy) and vivid animated color themes per topic: swipe up (or arrow keys), double-tap to like, save, reflect, share. A "For You" algorithm learns from likes, saves and how long you stay on each card. It remembers what you have seen (across sessions), so nothing repeats until a whole category is exhausted — 680+ cards in total. Card types: inspiring stories (tap Read full story for the full read, lesson and a challenge), wisdom, **tech knowledge & quizzes** (AI, IoT, networking, IT support, software engineering), did-you-know science facts, word of the day, quizzes, this-or-that polls, jokes with punchline reveal, EQ & comedy lessons, glow-up tips, breathing resets, real-life challenges, and cards about your own progress |
@@ -70,7 +71,7 @@ Settings → **Add reminders to my calendar** downloads a calendar file with dai
 ## Development
 
 ```bash
-npm test        # 100 unit tests for the core logic (Node 20+, no dependencies)
+npm test        # 111 unit tests for the core logic (Node 20+, no dependencies)
 npm start       # serve on http://localhost:5173
 ```
 
@@ -92,6 +93,7 @@ When you change any file, bump `VERSION` in `sw.js` so installed apps pick up th
 - `js/stories.js`: inspiring stories (true stories, fables, parables, originals)
 - `js/tech.js`: tech knowledge cards + quizzes for the feed
 - `js/me.js`: values, strengths and personality scoring, good-day formula, identities and their votes
+- `js/habits.js`: daily habits, streaks that skip rest days, "never miss twice" (starter habits in `js/habits-seed.js`)
 - `js/screen.js`: screen time per app from the Android app (sync, app categories, averages) and the Open Light instead? settings
 - `android/`: Light for Android — a small native shell that opens the live web app and reads per-app usage (Settings → Usage access). Built and published by `.github/workflows/android.yml` as https://github.com/arvndlr/light/releases/download/android/light.apk
 - `js/time.js`: time blocks, where your time goes, time insights and "what you could become"

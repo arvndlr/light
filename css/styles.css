@@ -1267,3 +1267,92 @@ body.feed-mode #nav { --glass: rgba(6, 8, 16, .55); --line-strong: rgba(255, 255
 :root[data-theme="light"] .caption { color: var(--text); }
 :root[data-theme="light"] .feed-top .glass-btn .i { color: var(--text); }
 :root[data-theme="light"] .r-topic { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, .7)); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* ---------- Habits ---------- */
+.page-head { gap: 12px; }
+.page-head h1 { min-width: 0; }
+.page-sub { margin: 6px 2px 16px; }
+.hb-hero { display: flex; align-items: center; gap: 16px; padding: 18px; margin-bottom: 4px; }
+.hb-hero-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: .86rem; color: var(--muted); }
+.hb-hero-stats > span { display: inline-flex; align-items: center; gap: 5px; }
+.hb-hero-stats strong { color: var(--text); }
+.hb-hero-warn, .hb-hero-warn strong { color: var(--amber) !important; }
+.hb-card { padding: 12px 12px 10px; transition: border-color .2s, background .25s; }
+.hb-card + .hb-card { margin-top: 10px; }
+.hb-card.done { border-color: color-mix(in srgb, var(--good) 35%, transparent); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
+.hb-card.rest { opacity: .82; }
+.hb-card.miss-missed { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.hb-card.miss-twice { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.hb-top { display: flex; align-items: center; gap: 8px; }
+.hb-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px; border-radius: 14px; text-align: left; }
+.hb-main:active { transform: scale(.985); }
+.hb-ic { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 1.35rem; background: var(--accent-soft); color: var(--accent-text); }
+.hb-card.done .hb-ic { background: var(--good-soft); color: var(--good); }
+.hb-txt { display: flex; flex-direction: column; gap: 1px; }
+.hb-txt strong { font-size: 1.02rem; line-height: 1.25; overflow-wrap: anywhere; }
+.hb-check { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--faint); transition: all .25s var(--spring); }
+.hb-card.done .hb-check { background: var(--good); border-color: var(--good); color: #fff; transform: scale(1.05); }
+.hb-edit { align-self: flex-start; margin-top: 4px; }
+.hb-warn { display: flex; gap: 8px; align-items: flex-start; margin: 6px 4px 2px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--amber) 12%, transparent); color: var(--text); }
+.hb-warn .i { flex: none; color: var(--amber); margin-top: 2px; }
+.miss-twice .hb-warn { background: var(--bad-soft); }
+.miss-twice .hb-warn .i { color: var(--bad); }
+.hb-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 4px 0; }
+.hb-streak { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: .8rem; font-weight: 750; background: var(--surface-2); color: var(--muted); }
+.hb-streak.on { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+.hb-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.hb-day { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; padding: 3px 0; border-radius: 10px; }
+.hb-day:hover { background: var(--surface-2); }
+.hb-dl { font-size: .68rem; font-weight: 700; color: var(--muted); }
+.hb-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); color: #fff; }
+.hb-day.done .hb-dot { background: var(--good); }
+.hb-day.miss .hb-dot { background: transparent; border: 2px solid color-mix(in srgb, var(--bad) 70%, transparent); }
+.hb-day.off .hb-dot { background: transparent; border: 2px dashed var(--line-strong); width: 18px; height: 18px; margin: 2px; }
+.hb-day.now .hb-dot { background: transparent; border: 2px solid var(--accent); }
+.hb-day.now .hb-dl { color: var(--accent-text); }
+.hb-tip { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
+.hb-tip .i { flex: none; margin-top: 2px; color: var(--accent-text); }
+.hb-icons { gap: 6px; }
+.hb-icons .chip { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; font-size: 1.15rem; }
+.hb-icons .chip .i { margin: 0; }
+.empty-state { padding: 26px 18px; }
+.empty-state .row { gap: 8px; }
+/* Today: compact habit ticks */
+.hb-strip { display: grid; gap: 6px; padding: 10px; }
+.hb-chip { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 12px; border-radius: 13px; background: var(--surface-2); border: 1px solid var(--line); text-align: left; font-weight: 600; font-size: .92rem; transition: background .2s, border-color .2s, transform .12s; }
+.hb-chip:active { transform: scale(.98); }
+.hb-chip.on { background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.hb-chip.on .hbox { background: var(--good); border-color: var(--good); color: #fff; }
+.hb-chip.warn:not(.on) { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.hb-chip .tiny { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.hb-warn-t { color: var(--amber); font-weight: 700; }
+.hb-review .bar-row { margin-top: 10px; }
+.rot-d { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .hb-check, .hb-card, .hb-chip { transition: none; } }
+
+/* ---------- Easier on phones ---------- */
+/* Money: add a record from the top of the screen. */
+.quick-add-row { display: flex; gap: 6px; overflow-x: auto; margin: 10px -16px 14px; padding: 2px 16px; scrollbar-width: none; }
+.quick-add-row::-webkit-scrollbar { display: none; }
+.quick-add-row .chip { flex: none; display: inline-flex; align-items: center; }
+/* Small text and hints: a little larger, with stronger contrast. */
+.tiny { font-size: .78rem; }
+:root, :root[data-theme="dark"] { --faint: #8089ab; }
+:root[data-theme="light"] { --faint: #6e758d; }
+/* Small buttons get a full-size touch area without changing how they look. */
+.icon-btn.xs, .chip.sm, .btn.sm { position: relative; }
+.icon-btn.xs::after, .chip.sm::after { content: ''; position: absolute; inset: -6px; }
+.chip.sm { padding: 7px 12px; font-size: .8rem; }
+/* Seven tabs fit comfortably on small phones. */
+#nav { gap: 2px; padding: 5px; }
+.nav-btn { font-size: .68rem; letter-spacing: -.01em; }
+@media (max-width: 380px) { #nav { left: 8px; right: 8px; } .nav-btn { font-size: .62rem; } }
+@media (min-width: 900px) { #nav { gap: 6px; padding: 16px 8px; } .nav-btn { font-size: .7rem; } }
+/* Urge button: smaller, and it slides away while you scroll down so it never covers a card. */
+.sos { display: inline-flex; align-items: center; gap: 6px; padding: 10px 15px; font-size: .9rem; transition: transform .25s var(--ease), opacity .2s; }
+.sos .i { flex: none; }
+.sos.tuck { transform: translateY(18px) scale(.9); opacity: 0; pointer-events: none; }
+body.modal-open .sos { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sos { transition: opacity .2s; } .sos.tuck { transform: none; } }
+/* Section titles: a bit more room above, so long screens read in clear blocks. */
+.sec { margin-top: 30px; }

@@ -22,9 +22,13 @@ import { DISCLAIMER, RED_FLAGS, EMERGENCY, IMMUNITY, ASTHMA_BASICS, TRIGGERS, EX
 import { figureSVG, hasFigure, poseCount, animateFigures } from './figures.js';
 import { setLang, LANGS, locale, tr } from './i18n.js';
 import { setLocale, getLocale } from './util.js';
+import {
+  habit, activeHabits, isDue, isDone, toggleHabit, currentStreak, bestStreak, missState, lastDueBefore, recentDays, completionRate,
+  todayHabits, habitWeek, perfectDays, addHabit, updateHabit, removeHabit, moveHabit, daysLabel, HABIT_ICONS, ALL_DAYS, WEEKDAYS, STARTER_HABITS,
+} from './habits.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.12.1';
+const APP_VERSION = '3.13.0';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -135,7 +139,7 @@ function persist() {
 
 // ---------- Rendering ----------
 const UI = { tab: 'today', range: 30, domain: 'overall', grow: 'fitness', hyg: null, fitGroup: 'All', mType: 'out', mCat: 'food', mLoanAct: 'pay', mLoan: null, mMonth: null, mRange: 30, tDay: null, tRange: 7, tbCat: 'learn', scView: 'today', scAll: false, me: 'who', quiz: null, valSel: [] };
-const TABS = [['today', 'sun', 'Today'], ['money', 'wallet', 'Money'], ['time', 'clock', 'Time'], ['feed', 'sparkles', 'Feed'], ['me', 'user', 'Me'], ['grow', 'sprout', 'Grow']];
+const TABS = [['today', 'sun', 'Today'], ['habits', 'checkCircle', 'Habits'], ['money', 'wallet', 'Money'], ['time', 'clock', 'Time'], ['feed', 'sparkles', 'Feed'], ['me', 'user', 'Me'], ['grow', 'sprout', 'Grow']];
 const firstName = () => (S.profile?.name || 'friend').split(' ')[0];
 
 /**
@@ -156,7 +160,7 @@ function render({ full = false } = {}) {
       `<button class="nav-btn ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}><span class="ic">${icon(ic, 22)}</span>${n}</button>`).join('');
     document.body.classList.toggle('feed-mode', UI.tab === 'feed');
     if (UI.tab === 'feed' && !full && $('#feed-stage')) return;
-    view.innerHTML = iconize(({ today: viewToday, money: viewMoney, time: viewTime, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
+    view.innerHTML = iconize(({ today: viewToday, habits: viewHabits, money: viewMoney, time: viewTime, feed: viewFeed, me: viewMe, grow: viewGrow })[UI.tab]());
     if (UI.tab === 'feed') feedInit();
     animateFigures();
     // Year calendars open on this week (today sits at the right edge), so you don't have to swipe to find it.
@@ -355,6 +359,7 @@ function viewToday() {
   </section>
 
   ${nextUpHTML()}
+  ${habitsStripHTML()}
   ${chestReady() ? `<button class="card chest-card" data-act="chest"><span class="chest-ic" aria-hidden="true">🎁</span><span class="grow" style="text-align:left"><strong>Daily reward unlocked!</strong><br><span class="small muted">You completed both check-ins. Open your chest.</span></span><span class="pill gold">Open</span></button>` : ''}
   ${missedYesterday ? `<button class="card banner-btn" data-act="open-evening-y"><span class="ico" aria-hidden="true">🕰️</span> <span><strong>Yesterday's evening check-in is missing.</strong> <span class="small muted">Log it now so your stats stay true.</span></span></button>` : ''}
   ${reviewDue() ? `<button class="card banner-btn" data-act="open-weekly"><span class="ico" aria-hidden="true">🗓️</span> <span><strong>Your weekly review is ready.</strong> <span class="small muted">See your week, update goals, pick one thing to improve · +100 XP</span></span></button>` : ''}
@@ -365,7 +370,7 @@ function viewToday() {
     <button class="qa" data-act="water+"><span class="qa-ic" style="--qa:var(--blue)">${icon('droplet', 20)}</span>Water</button>
     <button class="qa" data-act="focus"><span class="qa-ic" style="--qa:var(--accent)">${icon('timer', 20)}</span>Focus</button>
     <button class="qa" data-act="log-exercise"><span class="qa-ic" style="--qa:var(--good)">${icon('activity', 20)}</span>Move</button>
-    <button class="qa" data-act="tab" data-tab="money"><span class="qa-ic" style="--qa:var(--amber)">${icon('wallet', 20)}</span>Spend</button>
+    <button class="qa" data-act="quick-add" data-v="out"><span class="qa-ic" style="--qa:var(--amber)">${icon('wallet', 20)}</span>Spend</button>
     <button class="qa" data-act="go-comedy"><span class="qa-ic" style="--qa:var(--pink)">${icon('mic', 20)}</span>Joke</button>
     <button class="qa" data-act="sos"><span class="qa-ic" style="--qa:var(--bad)">${icon('wind', 20)}</span>Urge</button>
   </nav>
@@ -500,8 +505,14 @@ function viewMoney() {
   const active = b.loans.filter((l) => !l.done), paidOff = b.loans.filter((l) => l.done);
 
   return `
-  <h1>Money</h1>
-  <div class="card money-hero" style="margin-top:16px">
+  <div class="row between page-head"><h1>Money</h1><button class="btn sm primary" data-act="quick-add" data-v="out">${icon('plus', 15)} Add record</button></div>
+  <div class="quick-add-row" role="group" aria-label="Add a record">
+    <button class="chip sm" data-act="quick-add" data-v="out">${icon('minus', 14)}Spent</button>
+    <button class="chip sm" data-act="quick-add" data-v="in">${icon('plus', 14)}Received</button>
+    <button class="chip sm" data-act="quick-add" data-v="save">${icon('bank', 14)}Saved</button>
+    <button class="chip sm" data-act="quick-add" data-v="loan">${icon('card', 14)}Loan payment</button>
+  </div>
+  <div class="card money-hero">
     <div class="row between"><div class="small muted">${icon('wallet', 15)} Money you have</div>
       <button class="btn sm ghost" data-act="set-balance">${icon('pen', 14)} ${b.set ? 'Update' : 'Set balance'}</button></div>
     <div class="big-num money-cash ${b.cash < 0 ? 'neg' : ''}">${cur(b.cash)}</div>
@@ -837,6 +848,93 @@ function blockForm(b, dk) {
     <div class="row" style="margin-top:16px;gap:10px">${b ? `${b.rep?.length ? `<button type="button" class="btn ghost" data-act="skip-block" data-id="${b.id}" data-day="${dk}">Skip ${dayName(dk, today()).toLowerCase()}</button>` : ''}<button type="button" class="btn ghost" data-act="del-block" data-id="${b.id}">${icon('x', 15)} Delete</button>` : ''}<button class="btn primary grow" type="submit">Save</button></div></form>`;
 }
 const openBlock = (id) => { const b = id ? S.schedule.find((x) => x.id === id) : null; if (id && !b) return; openModal(blockForm(b, UI.tDay || today()), { label: b ? 'Edit block' : 'Add block' }); };
+
+// ----- Habits: tick each day, keep streaks, never miss twice (logic in habits.js) -----
+const hbTime = (t) => (t ? fmtClock(minutesOf(t)) : '');
+const hbWhen = (h) => [hbTime(h.time), h.days?.length === 7 ? '' : daysLabel(h.days)].filter(Boolean).join(' · ');
+const streakWord = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+/** Day dots for the last 7 days: tap one to fix a day you forgot to tick. */
+function hbWeekRow(h) {
+  return `<div class="hb-week" role="group" aria-label="Last 7 days for ${esc(h.name)}">${recentDays(h, 7).map((d) => {
+    const st = d.done ? 'done' : !d.due ? 'off' : d.today ? 'now' : 'miss';
+    const lbl = `${fmtDate(d.k, { weekday: 'long', month: 'short', day: 'numeric' })}: ${d.done ? 'done' : !d.due ? 'rest day' : d.today ? 'not yet' : 'missed'}`;
+    return `<button class="hb-day ${st}" data-act="habit-tick" data-id="${h.id}" data-k="${d.k}" aria-pressed="${d.done}" aria-label="${esc(lbl)}"><span class="hb-dl">${fmtDate(d.k, { weekday: 'narrow' })}</span><span class="hb-dot" aria-hidden="true">${d.done ? icon('check', 12) : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+function hbCard(h, k) {
+  const due = isDue(h, k), done = isDone(h, k), cs = currentStreak(h), best = bestStreak(h), rate = completionRate(h, 30), miss = missState(h);
+  const when = hbWhen(h);
+  return `<article class="card hb-card ${done ? 'done' : ''} ${!due ? 'rest' : ''} ${miss ? 'miss-' + miss : ''}">
+    <div class="hb-top">
+      <button class="hb-main" data-act="habit-tick" data-id="${h.id}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done ? 'done today, tap to undo' : due ? 'tap when done' : 'rest day, tap to log anyway'}">
+        <span class="hb-ic" aria-hidden="true">${ico(h.ic, 22)}</span>
+        <span class="grow hb-txt"><strong>${esc(h.name)}</strong><span class="tiny muted">${esc(when || (due ? 'Today' : 'Rest day'))}${!due ? ' · rest day today' : ''}</span></span>
+        <span class="hb-check" aria-hidden="true">${done ? icon('check', 22) : ''}</span>
+      </button>
+      <button class="icon-btn xs hb-edit" data-act="habit-edit" data-id="${h.id}" aria-label="Edit ${esc(h.name)}">${icon('pen', 15)}</button>
+    </div>
+    ${miss ? `<div class="hb-warn small">${icon('alert', 15)} ${miss === 'twice' ? 'Missed twice in a row. Start again today, even a small version counts.' : `Missed ${lastDueBefore(h) === addDays(k, -1) ? 'yesterday' : fmtDate(lastDueBefore(h), { weekday: 'long' })}. Do it today so you never miss two in a row.`}</div>` : ''}
+    <div class="hb-meta"><span class="hb-streak ${cs ? 'on' : ''}">${icon('flame', 14)} ${streakWord(cs)}</span><span class="tiny muted">Best ${best}${rate != null ? ` · ${rate}% in 30 days` : ''}</span></div>
+    ${hbWeekRow(h)}
+  </article>`;
+}
+function viewHabits() {
+  const k = today();
+  const t = todayHabits(k), list = activeHabits();
+  const n = t.due.length, dn = t.done.length, pct = n ? Math.round((dn / n) * 100) : 0;
+  const perfect = perfectDays(k);
+  const order = [...t.due.filter((h) => !isDone(h, k)), ...t.due.filter((h) => isDone(h, k))];
+  const misses = list.filter((h) => missState(h)).length;
+  const head = !list.length ? 'Add your first habit'
+    : !n ? 'Rest day: nothing planned today'
+    : dn === n ? 'All done today. Well played.'
+    : `${n - dn} to go today`;
+  return `
+  <div class="row between page-head"><h1>Habits</h1><button class="btn sm primary" data-act="habit-new">${icon('plus', 15)} Add habit</button></div>
+  <p class="small muted page-sub">Tick each one when it's done. Missing once is normal; just never miss twice.</p>
+
+  ${list.length ? `<section class="card hb-hero" aria-label="Today's habits">
+    ${ring(pct, dn === n && n ? 'var(--good)' : 'var(--accent)', 84, 8, n ? `${dn}/${n}` : '–', `${dn} of ${n} habits done today`)}
+    <div class="grow"><div class="hero-title" style="font-size:1.15rem">${head}</div>
+      <div class="hb-hero-stats">
+        <span>${icon('flame', 15)} <strong>${perfect}</strong> ${perfect === 1 ? 'perfect day' : 'perfect days'} in a row</span>
+        ${misses ? `<span class="hb-hero-warn">${icon('alert', 15)} <strong>${misses}</strong> to get back on track</span>` : ''}
+      </div></div>
+  </section>` : ''}
+
+  ${order.length ? secH('✅', 'Today', `<span class="tiny muted">${fmtDate(k, { weekday: 'long' })}</span>`) + order.map((h) => hbCard(h, k)).join('') : ''}
+  ${t.rest.length ? secH('😴', 'Rest day today', '<span class="tiny muted">streaks are safe</span>') + t.rest.map((h) => hbCard(h, k)).join('') : ''}
+  ${!list.length ? `<div class="card empty-state stack center"><div style="font-size:2.4rem" aria-hidden="true">🌱</div><strong>No habits yet</strong><p class="small muted">Start with one small thing you want to do every day.</p>
+    <div class="row wrap" style="justify-content:center"><button class="btn primary" data-act="habit-new">Add a habit</button><button class="btn" data-act="habit-starters">Use my 2027 routine</button></div></div>` : ''}
+
+  ${list.length ? `<div class="card small muted hb-tip">${icon('bulb', 16)} <span>Tap a day in the row to fix one you forgot to tick. Your Sunday weekly review shows how each habit went.</span></div>` : ''}`;
+}
+
+const HB_QUICK = [['all', 'Every day', ALL_DAYS], ['wk', 'Weekdays', WEEKDAYS], ['we', 'Weekends', [0, 6]]];
+function habitForm(h) {
+  const days = h?.days || ALL_DAYS, ic = h?.ic || '🎯';
+  const i = h ? S.habits.findIndex((x) => x.id === h.id) : -1;
+  return `<form data-form="habit" data-id="${h?.id || ''}" novalidate><div class="row between"><h2>${h ? '✏️ Edit habit' : '➕ New habit'}</h2><button type="button" class="icon-btn" data-act="modal-close" aria-label="Close">${icon('x', 18)}</button></div>
+    <label class="lbl" for="hb-name">Habit</label><input type="text" id="hb-name" value="${esc(h?.name || '')}" placeholder="e.g. Morning walk, 20 push-ups, read 10 pages" maxlength="50" required>
+    <div class="lbl">Icon</div>
+    <div class="chips hb-icons" role="radiogroup" aria-label="Icon">${HABIT_ICONS.map((e) => `<button type="button" role="radio" aria-checked="${e === ic}" class="chip sm ${e === ic ? 'on' : ''}" data-act="hb-ic" data-v="${e}" aria-label="${e}">${ico(e, 18)}</button>`).join('')}</div>
+    <div class="lbl">Days</div>
+    <div class="row between wd-row" role="group" aria-label="Repeat on">${WD.map((w, d) => `<button type="button" class="wd hb-wd ${days.includes(d) ? 'on' : ''}" data-act="hb-day" data-v="${d}" aria-pressed="${days.includes(d)}" aria-label="${fmtDate(addDays('2023-01-01', d), { weekday: 'long' })}">${w}</button>`).join('')}</div>
+    <div class="row wrap" style="gap:6px;margin-top:8px">${HB_QUICK.map(([v, n]) => `<button type="button" class="chip sm" data-act="hb-quick" data-v="${v}">${n}</button>`).join('')}</div>
+    <div class="grid" style="margin-top:4px"><div><label class="lbl" for="hb-time">Time (optional)</label><input type="time" id="hb-time" value="${esc(h?.time || '')}"></div>
+      <div><label class="lbl" for="hb-note">Note (optional)</label><input type="text" id="hb-note" value="${esc(h?.note || '')}" maxlength="80" placeholder="e.g. 20 minutes"></div></div>
+    ${h ? `<div class="row wrap" style="gap:6px;margin-top:14px"><button type="button" class="btn sm ghost" data-act="hb-move" data-id="${h.id}" data-v="-1" ${i <= 0 ? 'disabled' : ''}>${icon('chevronUp', 14)} Move up</button><button type="button" class="btn sm ghost" data-act="hb-move" data-id="${h.id}" data-v="1" ${i >= S.habits.length - 1 ? 'disabled' : ''}>${icon('chevronUp', 14, 'rot-d')} Move down</button></div>` : ''}
+    <div class="row" style="margin-top:16px;gap:10px">${h ? `<button type="button" class="btn ghost danger" data-act="habit-del" data-id="${h.id}">${icon('x', 15)} Remove</button>` : ''}<button class="btn primary grow" type="submit">${h ? 'Save' : 'Add habit'}</button></div></form>`;
+}
+const openHabit = (id) => { const h = id ? habit(id) : null; if (id && !h) return; openModal(habitForm(h), { label: h ? 'Edit habit' : 'New habit' }); };
+/** Compact strip on Today: tick today's habits without leaving the screen. */
+function habitsStripHTML() {
+  const k = today(), t = todayHabits(k);
+  if (!t.due.length) return '';
+  const dn = t.done.length;
+  return `${secH('✅', 'Habits', `<button class="btn sm ghost" data-act="tab" data-tab="habits">${dn}/${t.due.length} done ${icon('arrowRight', 14)}</button>`)}
+  <div class="card hb-strip">${t.due.map((h) => { const on = isDone(h, k), m = missState(h); return `<button class="hb-chip ${on ? 'on' : ''} ${m ? 'warn' : ''}" data-act="habit-tick" data-id="${h.id}" aria-pressed="${on}"><span class="hbox" aria-hidden="true">${on ? icon('check', 14) : ''}</span><span class="grow">${esc(h.name)}</span><span class="tiny ${m && !on ? 'hb-warn-t' : 'muted'}">${m && !on ? 'missed last time' : `${icon('flame', 12)}${currentStreak(h)}`}</span></button>`; }).join('')}</div>`;
+}
 
 // ----- Feed: immersive, personalized "For You" reels (algorithm in feed.js) -----
 const FEED_BATCH = 6, CLAIM_CAP = 15, TIME_CHECK_EVERY = 25;
@@ -1719,15 +1817,23 @@ function moneyStepHTML() {
     <button class="btn block" style="margin-top:8px" data-act="wtx">+ Add expense</button>
     <div style="margin-top:12px" aria-live="polite">${list.length ? list.map((t) => { const ci = catInfo(t.cat); return `<div class="tx"><div class="cat" aria-hidden="true">${ico(ci[1], 20)}</div><div class="grow small">${esc(t.note || ci[2])}</div><div class="${t.type === 'in' ? 'amt-in' : 'amt-out'}">${t.type === 'in' ? '+' : '−'}${cur(t.amount)}</div></div>`; }).join('') + `<div class="row between" style="margin-top:8px"><span class="muted small">Spent today</span><strong>${cur(spentOn(wiz.k))}</strong></div>` : '<div class="muted small center">Nothing logged today yet. Spent nothing? Amazing — just tap Next.</div>'}</div>`;
 }
+/** Habits in the weekly review: planned vs done for each, Monday to today. */
+function weekHabitsHTML(k) {
+  const rows = habitWeek(weekStart(k), k);
+  if (!rows.length) return '';
+  return `<div class="card hb-review" style="margin-top:12px"><div class="row between"><strong class="small">${icon('checkCircle', 15)} Habits this week</strong><span class="tiny muted">done / planned</span></div>
+    ${rows.map(({ h, due, done }) => `<div class="bar-row"><span class="small bar-lbl">${ico(h.ic, 16)} ${esc(h.name)}</span><span class="bar"><i style="width:${(done / due) * 100}%;background:${done === due ? 'var(--good)' : done / due >= 0.6 ? 'var(--accent)' : 'var(--bad)'}"></i></span><span class="small bar-val">${done}/${due}</span></div>`).join('')}</div>`;
+}
 function weekStepHTML() {
   const w = weekSummary(wiz.k);
-  if (!w.tracked) return '<div class="card small muted">No check-ins this week yet — that\'s okay. The review still helps you aim next week.</div>';
+  if (!w.tracked) return '<div class="card small muted">No check-ins this week yet — that\'s okay. The review still helps you aim next week.</div>' + weekHabitsHTML(wiz.k);
   const stat = (ic, v, l) => `<div class="card streak"><div class="ic" aria-hidden="true">${ic}</div><div class="n" style="font-size:1.3rem">${v}</div><div class="tiny muted">${l}</div></div>`;
   const slips = HABITS.filter((h) => w.slips[h.id]).map((h) => `${h.ic} ${h.name}: ${w.slips[h.id]} day${w.slips[h.id] === 1 ? '' : 's'}`);
   return `<div class="card hero">${ring(w.avg, 'var(--gold)', 84, 8, w.avg, 'Average life score this week')}<div><strong>Average Life Score</strong><div class="small muted">${w.tracked}/7 days tracked</div>${w.prevAvg != null ? `<div class="small">${trendTag(w.avg - w.prevAvg)} vs last week</div>` : ''}</div></div>
     <div class="grid g3" style="margin-top:12px">${stat('😴', w.sleep != null ? w.sleep + 'h' : '–', 'avg sleep')}${stat('💧', w.water, 'glasses/day')}${stat('🏃', w.exercise, 'min exercise')}${stat('⏱️', w.focus, 'min focused')}${stat('💸', cur(Math.round(w.spent)), 'spent')}${stat('😂', w.jokes, 'jokes')}</div>
     ${w.best ? `<div class="insight small" style="margin-top:12px;border-left-color:var(--gold)">⭐ Best day: <strong>${fmtDate(w.best.k)}</strong> (score ${w.best.s.overall}). What made it great? Do more of that.</div>` : ''}
     ${slips.length ? `<div class="insight small" style="border-left-color:var(--bad)">${slips.join(' · ')}</div>` : '<div class="insight small" style="border-left-color:var(--good)">🛡️ Zero slips this week. That\'s discipline.</div>'}
+    ${weekHabitsHTML(wiz.k)}
     ${w.wins.length ? `<div class="card small" style="margin-top:12px"><div class="tiny muted">Your wins this week</div>${w.wins.map((x) => `<div>🏆 ${esc(x)}</div>`).join('')}</div>` : ''}`;
 }
 function summaryHTML() {
@@ -2126,6 +2232,35 @@ const A = {
     S.tx.push({ id: uid(), date: wiz.k, type: 'out', amount: amt, cat: $('#w-cat').value, note: $('#w-note').value.trim() });
     persist(); renderWizard(true); toast('Logged 🧾');
   },
+  // Habits
+  'habit-tick': (el) => {
+    const id = el.dataset.id, k = el.dataset.k || today(), h = habit(id); if (!h) return;
+    const on = toggleHabit(id, k);
+    persist(); render(); buzz(on ? 18 : 8);
+    if (!on) return;
+    const t = todayHabits();
+    if (k === today() && t.due.length && t.done.length === t.due.length) { const pd = perfectDays(); burst(); toast(`🎉 Every habit done today · ${pd} perfect ${pd === 1 ? 'day' : 'days'} in a row`); }
+    else if (k === today()) { const n = currentStreak(h); toast(`🔥 ${h.name}: ${n} ${n === 1 ? 'day' : 'days'} in a row`); }
+    else toast(`✓ ${h.name} logged for ${fmtDate(k, { weekday: 'long' })}`);
+  },
+  'habit-new': () => openHabit(),
+  'habit-edit': (el) => openHabit(el.dataset.id),
+  'habit-starters': () => { for (const h of STARTER_HABITS()) if (!habit(h.id)) S.habits.push({ ...h, from: today() }); persist(); render(); toast('✓ Your 2027 routine is set up'); },
+  'habit-del': (el) => {
+    const r = removeHabit(el.dataset.id); if (!r) return;
+    closeModal(); persist(); render();
+    toast(`${r.item.name} removed`, { undo: () => { S.habits.splice(r.index, 0, r.item); persist(); render(); } });
+  },
+  'hb-ic': (el) => markRadio('hb-ic', el),
+  'hb-day': (el) => { const on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); },
+  'hb-quick': (el) => { const d = HB_QUICK.find((q) => q[0] === el.dataset.v)?.[2] || ALL_DAYS; $$('[data-act="hb-day"]').forEach((b) => { const on = d.includes(+b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); },
+  'hb-move': (el) => { if (moveHabit(el.dataset.id, +el.dataset.v)) { persist(); render(); openHabit(el.dataset.id); } },
+  'quick-add': (el) => {
+    const t = el.dataset.v || 'out';
+    if (t === 'loan') Object.assign(UI, { mType: 'loan', mLoanAct: 'pay' }); else UI.mType = t;
+    if (UI.tab !== 'money') go('money'); else render();
+    requestAnimationFrame(() => { $('#money-add')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }); setTimeout(() => $('#m-amt')?.focus({ preventScroll: true }), 350); });
+  },
   // Money
   mtype: (el) => { UI.mType = el.dataset.v; render(); },
   mcat: (el) => { UI.mCat = el.dataset.v; $$('[data-act="mcat"]').forEach((b) => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', b === el); }); },
@@ -2369,6 +2504,16 @@ function addLoanRecord(amt, date) {
   render();
 }
 const FORMS = {
+  habit: (f) => {
+    const name = $('#hb-name').value.trim();
+    if (!name) { toast('Please name your habit'); $('#hb-name').focus(); return; }
+    const days = $$('[data-act="hb-day"].on').map((b) => +b.dataset.v);
+    if (!days.length) { toast('Pick at least one day'); return; }
+    const data = { name, days, ic: $('[data-act="hb-ic"].on')?.dataset.v || '🎯', time: $('#hb-time').value || '', note: $('#hb-note').value };
+    const id = f.dataset.id;
+    if (id) updateHabit(id, data); else addHabit(data);
+    closeModal(); persist(); render(); toast(id ? '✓ Habit saved' : `✓ ${name} added`);
+  },
   onboard: () => {
     const name = $('#ob-name').value.trim();
     if (!name) { toast('Please enter your name'); $('#ob-name').focus(); return; }
@@ -2524,6 +2669,18 @@ document.addEventListener('keydown', (e) => {
   }
 });
 $('#sos').addEventListener('click', openSOS);
+$('#sos').innerHTML = `${icon('wind', 16)}<span>Urge?</span>`;
+// The Urge button slides away while you scroll down (so it never covers a card) and comes back when you scroll up or stop.
+{
+  let lastY = window.scrollY, idle = null;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY, b = $('#sos');
+    if (Math.abs(y - lastY) < 6) return;
+    b.classList.toggle('tuck', y > lastY && y > 120);
+    lastY = y;
+    clearTimeout(idle); idle = setTimeout(() => b.classList.remove('tuck'), 1200);
+  }, { passive: true });
+}
 
 // ---------- Platform: PWA install, updates, lifecycle, errors ----------
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
