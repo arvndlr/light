@@ -39,7 +39,7 @@ import {
 } from './gcal.js';
 import { pickKind, nudge, dwellSignal, splitJoke, SIGNAL, pickIndex, pruneSeen, TOPICS, topicKinds } from './feed.js';
 
-const APP_VERSION = '3.16.0';
+const APP_VERSION = '3.16.1';
 
 // ---------- Feedback: toast, haptics, confetti, notifications ----------
 // One toast at a time, at the top. Its look follows what it says: success (green), heads-up (amber),
@@ -2337,6 +2337,7 @@ function openSettings() {
       <input type="file" id="import-file" accept="application/json,.json" class="hide">
       ${bk?.data ? `<button class="btn ghost" data-act="restore-auto">↩️ Restore automatic snapshot (${fmtDate(bk.date)})</button>` : ''}
       <button class="btn danger ghost" data-act="reset">Erase all data</button>
+      <button class="btn ghost" data-act="check-update">${icon('refresh', 15)} Check for updates</button>
       <div class="tiny muted center">Light v${APP_VERSION} · ${Object.keys(S.days).length} days tracked</div>
     </div>`, { label: 'Settings', onClose: render });
 }
@@ -2410,6 +2411,14 @@ const A = {
   'go-comedy': () => go('grow', { grow: 'comedy' }),
   'go-freedom': () => go('grow', { grow: 'freedom' }),
   settings: () => openSettings(),
+  'check-update': async () => {
+    if (updReady) { applyUpdate(); return; }
+    if (!('serviceWorker' in navigator)) { toast('Reload the page to get the newest version.'); return; }
+    toast('Checking for updates…', { type: 'info' });
+    const ran = await checkUpdate(true);
+    if (!ran) { toast('Couldn’t check right now. Try again when you’re online.'); return; }
+    setTimeout(() => { if (!updReady) toast('You have the latest version ✓'); }, 6000);
+  },
   'set-lang': (el) => { if ((S.settings.lang || 'en') === el.dataset.v) return; S.settings.lang = el.dataset.v; save(); location.reload(); },
   'set-theme': (el) => { S.settings.theme = el.dataset.v; save(); applyTheme(); markRadio('set-theme', el); },
   'set-accent': (el) => { S.settings.accent = el.dataset.v; save(); applyTheme(); markRadio('set-accent', el); buzz(); },
@@ -2950,19 +2959,43 @@ $('#sos').innerHTML = `${icon('wind', 16)}<span>Urge?</span>`;
 
 // ---------- Platform: PWA install, updates, lifecycle, errors ----------
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+// Updates: an installed app (above all on Android) is rarely restarted, so Light checks for a new version when it opens,
+// every time you come back to it, and every 30 minutes while it's open. If you just came back and haven't touched
+// anything yet, the new version loads at once (your data is saved first); otherwise a toast offers Refresh.
+let swReg = null, updCheckedAt = 0, resumedAt = Date.now(), touchedAt = 0, updReady = false;
+const RESUME_WINDOW = 10000;
+const busyNow = () => modalOpen() || !!wiz || !!S.timer && UI.tab === 'focus' || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+function applyUpdate() { if (S.profile) save(); location.reload(); }
+function onNewVersion() {
+  updReady = true;
+  if (Date.now() - resumedAt < RESUME_WINDOW && touchedAt < resumedAt && !busyNow()) { applyUpdate(); return; }
+  toast('✨ A new version of Light is ready.', { action: { label: 'Refresh', fn: applyUpdate }, ms: 15000 });
+}
+/** Ask the browser to look for a new sw.js (at most once a minute unless forced). True if the check ran. */
+async function checkUpdate(force = false) {
+  if (!swReg || navigator.onLine === false) return false;
+  if (!force && Date.now() - updCheckedAt < 60e3) return false;
+  updCheckedAt = Date.now();
+  try { await swReg.update(); return true; } catch { return false; }
+}
+function onResume() { resumedAt = Date.now(); checkUpdate(); }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', async () => {
     try {
       const hadController = !!navigator.serviceWorker.controller;
-      const reg = await navigator.serviceWorker.register('sw.js');
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w?.addEventListener('statechange', () => {
-          if (w.state === 'activated' && hadController) toast('✨ A new version of Light is ready.', { action: { label: 'Refresh', fn: () => location.reload() }, ms: 15000 });
-        });
+      swReg = await navigator.serviceWorker.register('sw.js');
+      swReg.addEventListener('updatefound', () => {
+        const w = swReg.installing;
+        w?.addEventListener('statechange', () => { if (w.state === 'activated' && hadController) onNewVersion(); });
       });
+      updCheckedAt = Date.now(); // register() just checked
+      setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 30 * 6e4);
     } catch { /* offline support unavailable */ }
   });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onResume(); });
+  window.addEventListener('lightnative-resume', onResume); // the Android app tells us when it comes back
+  window.addEventListener('online', () => checkUpdate());
+  document.addEventListener('pointerdown', () => { touchedAt = Date.now(); }, { capture: true, passive: true });
 }
 navigator.storage?.persist?.().catch(() => {});
 
